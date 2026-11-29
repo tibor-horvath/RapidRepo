@@ -30,10 +30,17 @@ public class SpecificationMigrationAnalyzerTests
 
         public class EmployeeRepository(DbContext context) : EfRepository<Employee, int>(context), IEmployeeRepository
         {
+            // Renames the parameters, which C# allows on an override; the analyzer must still see the contract's.
             public override System.Collections.Generic.IEnumerable<Employee> GetAll(
-                Expression<Func<Employee, bool>>? condition = null,
-                SortOrder<Employee>? orderBy = null,
-                ReadOptions? options = null) => [];
+                Expression<Func<Employee, bool>>? filter = null,
+                SortOrder<Employee>? sort = null,
+                ReadOptions? readOptions = null) => [];
+
+            public override System.Collections.Generic.IEnumerable<TResult> GetAll<TResult>(
+                Expression<Func<Employee, TResult>> projection,
+                Expression<Func<Employee, bool>>? filter = null,
+                SortOrder<Employee>? sort = null,
+                ReadOptions? readOptions = null) => [];
 
             // Not part of the contract, so never flagged however it looks.
             public void Sort(Expression<Func<Employee, bool>>? condition = null, SortOrder<Employee>? orderBy = null) { }
@@ -100,6 +107,8 @@ public class SpecificationMigrationAnalyzerTests
     [InlineData("repo.GetAll(Specification<Employee>.Where(e => e.IsActive).OrderBy(e => e.Name));")]
     [InlineData("repo.GetAll(Specification<Employee>.Where(e => e.IsActive).Select(e => new Dto(e.Name)));")]
     [InlineData("concrete.Sort(e => e.IsActive, byName);")]
+    [InlineData("concrete.GetAll(e => e.IsActive);")]
+    [InlineData("concrete.GetAll(e => new Dto(e.Name));")]
     [InlineData("Enumerable.Empty<Employee>().AsQueryable().OrderBy(e => e.Name);")]
     public async Task CallsThatStayValidIn10_DoNotWarn(string call)
     {
@@ -115,7 +124,10 @@ public class SpecificationMigrationAnalyzerTests
     [InlineData("repo.GetAll(e => new Dto(e.Name), e => e.IsActive);", "GetAll", "a selector and a condition")]
     [InlineData("repo.GetSingle(e => new Dto(e.Name), condition: e => e.IsActive);", "GetSingle", "a selector and a condition")]
     [InlineData("_ = repo.GetAllPagedAsync(e => new Dto(e.Name), e => e.IsActive);", "GetAllPagedAsync", "a selector and a condition")]
-    [InlineData("concrete.GetAll(orderBy: byName);", "GetAll", "an orderBy")]
+    [InlineData("concrete.GetAll(sort: byName);", "GetAll", "an orderBy")]
+    [InlineData("concrete.GetAll(e => e.IsActive, byName);", "GetAll", "an orderBy")]
+    [InlineData("concrete.GetAll(e => new Dto(e.Name), e => e.IsActive);", "GetAll", "a selector and a condition")]
+    [InlineData("concrete.GetAll(projection: e => new Dto(e.Name), filter: e => e.IsActive);", "GetAll", "a selector and a condition")]
     [InlineData("concrete.GetFirstOrDefault(orderBy: byName);", "GetFirstOrDefault", "an orderBy")]
     public async Task CallsThat10Removes_Warn(string call, string method, string reason)
     {

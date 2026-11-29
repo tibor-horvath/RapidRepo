@@ -149,7 +149,8 @@ public class SpecificationDefaultMembersTests
         public bool ExistsById(int id, ReadOptions? options = null) => items.Any(i => i.Id == id);
         public Task<bool> ExistsByIdAsync(int id, ReadOptions? options = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(ExistsById(id));
-        public bool Any(Expression<Func<Item, bool>> condition, ReadOptions? options = null) => Query(condition, null).Any();
+        public bool Any(Expression<Func<Item, bool>> condition, ReadOptions? options = null) =>
+            Query(condition ?? throw new ArgumentNullException(nameof(condition)), null).Any();
         public Task<bool> AnyAsync(Expression<Func<Item, bool>> condition, ReadOptions? options = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(Any(condition));
         public int Count(Expression<Func<Item, bool>>? condition = null, ReadOptions? options = null) => Query(condition, null).Count();

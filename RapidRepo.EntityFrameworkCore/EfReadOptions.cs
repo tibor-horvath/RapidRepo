@@ -33,7 +33,8 @@ public sealed class EfReadOptions<TEntity> : ReadOptions
     /// passed to the repository method.
     /// </summary>
     /// <remarks>
-    /// Superseded by <see cref="Specification{TEntity}.Order"/>, which every provider can translate. A
+    /// Superseded by <see cref="Specification{TEntity}.Order"/>, which providers can inspect and translate, rejecting
+    /// sort keys they cannot translate rather than sorting in memory. A
     /// specification read that sets both throws <see cref="ArgumentException"/>; the other reads keep giving this
     /// option precedence. For an ordering a <see cref="SortOrder{TEntity}"/> cannot express, sort the query from
     /// <see cref="IEfReadOnlyRepository{TEntity, TKey}.Query"/> instead.

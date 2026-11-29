@@ -632,9 +632,10 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         Paging.EnsureValid(pageIndex, pageSize);
 
         var query = ReadSpecification(specification, options, allowTracking: false, fallbackOrder: PageOrder);
-        var page = Page(query.Select(specification.Selector), pageIndex, pageSize).ToList();
+        var totalCount = query.Count();
+        var results = Page(query.Select(specification.Selector), pageIndex, pageSize).ToList();
 
-        return Paging.ToPage(query.Count(), page, pageIndex, pageSize);
+        return Paging.ToPage(totalCount, results, pageIndex, pageSize);
     }
 
     /// <inheritdoc />

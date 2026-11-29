@@ -36,6 +36,12 @@ public sealed class SpecificationMigrationAnalyzer : DiagnosticAnalyzer
             "Express the order and the projection with a Specification<TEntity> instead. Condition-only calls stay valid.",
         helpLinkUri: HelpLink);
 
+    /// <summary>The <c>IReadOnlyRepository</c> methods that have overloads 10.0 removes.</summary>
+    private static readonly ImmutableHashSet<string> ReadMethods = ImmutableHashSet.Create(
+        "GetFirst", "GetFirstAsync", "GetFirstOrDefault", "GetFirstOrDefaultAsync",
+        "GetSingle", "GetSingleAsync", "GetSingleOrDefault", "GetSingleOrDefaultAsync",
+        "GetAll", "GetAllAsync", "GetAllPaged", "GetAllPagedAsync");
+
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(Rule);
 
@@ -65,31 +71,33 @@ public sealed class SpecificationMigrationAnalyzer : DiagnosticAnalyzer
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
 
-        // Cheap filters first: only methods with the parameters in question can be flagged.
-        var hasOrderBy = false;
-        var hasSelector = false;
-        var hasCondition = false;
-        foreach (var parameter in method.Parameters)
-        {
-            if (parameter.Name == "orderBy" &&
-                SymbolEqualityComparer.Default.Equals(parameter.Type.OriginalDefinition, sortOrder))
-                hasOrderBy = true;
-            else if (parameter.Name == "selector")
-                hasSelector = true;
-            else if (parameter.Name == "condition")
-                hasCondition = true;
-        }
-
-        if (!hasOrderBy && !(hasSelector && hasCondition))
+        // Cheap filter first: only the contract's own read methods can be flagged.
+        if (!ReadMethods.Contains(method.Name))
             return;
 
         if (FindContractMember(method, readOnlyRepository) is not { } contract)
             return;
 
+        // Read the parameters from the contract member, not the called method: an override may rename them, and
+        // arguments map to parameters by position.
+        int? orderBy = null;
+        int? selector = null;
+        int? condition = null;
+        foreach (var parameter in contract.Parameters)
+        {
+            if (parameter.Name == "orderBy" &&
+                SymbolEqualityComparer.Default.Equals(parameter.Type.OriginalDefinition, sortOrder))
+                orderBy = parameter.Ordinal;
+            else if (parameter.Name == "selector")
+                selector = parameter.Ordinal;
+            else if (parameter.Name == "condition")
+                condition = parameter.Ordinal;
+        }
+
         string? reason = null;
-        if (hasOrderBy && IsPassed(invocation, "orderBy"))
+        if (orderBy is { } orderByOrdinal && IsPassed(invocation, orderByOrdinal))
             reason = "an orderBy";
-        else if (hasSelector && hasCondition && IsPassed(invocation, "condition"))
+        else if (selector is not null && condition is { } conditionOrdinal && IsPassed(invocation, conditionOrdinal))
             reason = "a selector and a condition";
 
         if (reason is null)
@@ -146,11 +154,11 @@ public sealed class SpecificationMigrationAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    private static bool IsPassed(IInvocationOperation invocation, string parameterName)
+    private static bool IsPassed(IInvocationOperation invocation, int parameterOrdinal)
     {
         foreach (var argument in invocation.Arguments)
         {
-            if (argument.Parameter?.Name != parameterName)
+            if (argument.Parameter?.Ordinal != parameterOrdinal)
                 continue;
 
             if (argument.ArgumentKind != ArgumentKind.Explicit)

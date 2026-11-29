@@ -148,7 +148,7 @@ The specification says what to read, and the options say how. Keep includes, tra
 Most custom queries are a [named specification](../RapidRepo/querying.md#naming-and-reusing-a-query) passed to the inherited reads. Inside a repository class, the protected `BuildQuery(specification, options)` gives you the same pipeline (criteria, order, options, soft-delete and tenant filters) as an `IQueryable<TEntity>` to continue with LINQ:
 
 ```csharp
-public class ProductRepository(AppDbContext context) : EfRepository<Product, long>(context), IProductRepository
+public class ProductRepository(AppDbContext context) : EfRepository<Product, long>(context)
 {
     public Task<decimal> TotalStockValueAsync(long categoryId)
         => BuildQuery(new ProductsInCategory(categoryId), new EfReadOptions<Product> { Track = false })

@@ -86,8 +86,18 @@ public class SpecificationTests
     {
         var active = Specification<Person>.Where(p => p.IsActive);
 
-        (new Specification<Person>() & active).Criteria.Should().BeSameAs(active.Criteria);
-        (active & new Specification<Person>()).Criteria.Should().BeSameAs(active.Criteria);
+        Match(new Specification<Person>() & active).Should().Equal("Ada", "Bob");
+        Match(active & new Specification<Person>()).Should().Equal("Ada", "Bob");
+    }
+
+    [Fact]
+    public void SortOrderKeys_CannotBeChangedThroughTheSpecification()
+    {
+        var specification = new ActivePeople();
+
+        var change = () => ((IList<SortKey>)specification.Order!.Keys)[0] = default;
+
+        change.Should().Throw<NotSupportedException>();
     }
 
     [Fact]

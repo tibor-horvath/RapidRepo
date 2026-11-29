@@ -53,7 +53,7 @@ The combined specification keeps the left operand's order, or takes the right on
 
 ## Projecting to a DTO
 
-`Select` turns a specification into a `Specification<TEntity, TResult>` that projects each entity without loading all of it:
+`Select` turns a specification into a `Specification<TEntity, TResult>` that projects each entity. Where the provider can translate the selector, it runs in the store and only the selected columns are loaded; otherwise the provider loads the matching entities and applies the selector in memory:
 
 ```csharp
 record ProductSummary(long Id, string Name, decimal Price);

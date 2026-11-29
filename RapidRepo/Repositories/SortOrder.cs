@@ -21,12 +21,16 @@ public sealed class SortOrder<TEntity>
 {
     private readonly SortKey[] _keys;
 
-    private SortOrder(SortKey[] keys) => _keys = keys;
+    private SortOrder(SortKey[] keys)
+    {
+        _keys = keys;
+        Keys = Array.AsReadOnly(keys);
+    }
 
     /// <summary>
-    /// Gets the sort keys, most significant first.
+    /// Gets the sort keys, most significant first. The list is read-only, so callers cannot change the order.
     /// </summary>
-    public IReadOnlyList<SortKey> Keys => _keys;
+    public IReadOnlyList<SortKey> Keys { get; }
 
     /// <summary>
     /// Creates an ascending sort order on <paramref name="key"/>.
