@@ -11,6 +11,7 @@ RapidRepo's core package defines the contracts and the rules; a provider impleme
 | `IReadOnlyRepository<,>`, `IWriteRepository<,>`, `IRepository<,>`, `IUnitOfWork<>` | `RapidRepo.Repositories.Interfaces`, `RapidRepo.UnitOfWork` | The contracts application code depends on |
 | `Specification<T>`, `ReadOptions`, `SortOrder<T>` | `RapidRepo.Repositories` | What to read (criteria, order, projection) and how, all inspectable |
 | `Paging` | `RapidRepo.Repositories` | Page validation, the page offset, the default page order and building `Paged<T>` |
+| `ReadOnlyRepositoryBase<TEntity, TKey>` | `RapidRepo.Repositories` | Every read except the specification reads: the id, condition, selector and builder overloads, with the contract's argument rules |
 | `WriteRepositoryBase<TEntity, TKey>` | `RapidRepo.Repositories` | Soft vs. hard delete, restore, argument guards and error messages |
 | `UnitOfWorkBase<TUserKey>` | `RapidRepo.UnitOfWork` | `Commit`/`CommitAsync`, the commit sequence (tenant rules, audit, versions, rollback on failure), `GetRepository`, `ResolveRepository`, and the auditor |
 | `StagedChange`, `StagedChangeState` | `RapidRepo.UnitOfWork` | One staged change as the commit sequence sees it; your provider derives from it |
@@ -41,9 +42,20 @@ A change-tracking provider starts tracking the entity in `StageDeletionChange` b
 
 ### Reads
 
-Implement `IReadOnlyRepository<TEntity, TKey>`:
+Derive from `ReadOnlyRepositoryBase<TEntity, TKey>` and implement its specification reads: `Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged`, each sync and async, for entities and for a `Specification<TEntity, TResult>` projection. That's 28 members. The base forwards every other read to them:
 
-- Read in the specification members. A `null` `Specification<TEntity>` means every entity; a `null` projecting specification throws `ArgumentNullException`. The other overloads of each read can forward to them: a condition as `new Specification<TEntity>(condition)`, a selector as `new Specification<TEntity, TResult>(selector)`, and a builder as `build(default)` after a `null` check. `Any` requires its condition.
+| Overloads | Forward to | Overridable |
+|---|---|---|
+| Id reads | `ExistsById` → `Any`, `GetById` → `GetFirstOrDefault`, `GetByIds` → `GetAll`, each with an `Id` criterion. `GetByIds` with no ids returns an empty result without reading | Yes, for a cheaper primary-key lookup |
+| Condition (`e => e.IsActive`) | The entity read, with the condition as its criteria. `null` means every entity, except for `Any`, which throws | Yes |
+| Selector (`e => new { e.Id }`) | The projecting read, without criteria. A `null` selector throws | Yes |
+| Builder (`spec => spec.Where(...)`) | The specification read. The lambda runs once; a `null` lambda or result throws | No: override the specification read instead |
+
+The helpers behind them are `protected static` on the base, for your provider's own read methods: `Matching(condition)`, `Projecting(selector)`, `Build(build)`, `ById(id)` and `ByIds(ids)`. `ByIds` takes an `ICollection<TKey>`, so it can be translated to `IN`.
+
+Ordering, paging, tracking, `ReadOptions` and query translation stay in your specification reads:
+
+- A `null` `Specification<TEntity>` means every entity; a `null` projecting specification throws `ArgumentNullException`.
 - Single reads, `Any` and `Count` ignore the specification's order.
 - Translate `Expression<Func<TEntity, bool>>` conditions for your store. Throw `NotSupportedException` for expressions you cannot translate; never fall back to filtering on the client. Every provider must support at least the conditions below; `QueryExpressionConformanceTests` checks them.
 - Run selectors in the store when you can. A provider that cannot translate them may load the matching rows and apply the compiled selector in memory: the result is the same, only more columns are read. Filtering, sorting and paging must still happen in the store.
@@ -181,6 +193,7 @@ public sealed class MyOrmSoftDeleteConformanceTests : SoftDeleteConformanceTests
 public sealed class MyOrmAuditConformanceTests : AuditConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmQueryConformanceTests : QueryConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmQueryExpressionConformanceTests : QueryExpressionConformanceTests<MyOrmConformanceStore>;
+public sealed class MyOrmSpecificationConformanceTests : SpecificationConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmConcurrencyConformanceTests : ConcurrencyConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmConcurrencyAtomicityConformanceTests : ConcurrencyAtomicityConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmWriteRoutingConformanceTests : WriteRoutingConformanceTests<MyOrmConformanceStore>; // store implements IWriteRoutingConformanceStore
