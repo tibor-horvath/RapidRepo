@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.6.0](https://github.com/tibor-horvath/RapidRepo/compare/9.5.0...9.6.0) (2026-11-29)
+
+
+### Features
+
+* add specification-based reads to the repository contract ([#176](https://github.com/tibor-horvath/RapidRepo/issues/176)) ([cbc5e4b](https://github.com/tibor-horvath/RapidRepo/commit/cbc5e4b4e68297420406cd094c323ab86d7482c4))
+
 ## [9.5.0](https://github.com/tibor-horvath/RapidRepo/compare/9.4.0...9.5.0) (2026-11-22)
 
 
