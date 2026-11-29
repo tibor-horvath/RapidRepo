@@ -21,6 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\RapidRepo.Analyzers\RapidRepo.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="..\RapidRepo.Analyzers\bin\$(Configuration)\netstandard2.0\RapidRepo.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <ProjectReference Include="..\RapidRepo.Analyzers.CodeFixes\RapidRepo.Analyzers.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="..\RapidRepo.Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\RapidRepo.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>
 
 </Project>
