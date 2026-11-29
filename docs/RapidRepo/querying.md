@@ -135,7 +135,7 @@ Paged<ProductSummary> page = await unitOfWork.Products.GetAllPagedAsync(
     pageSize: 25);
 ```
 
-> **Two queries:** paging counts the matching rows, then fetches the page. If you already know the total, for example from a cache, write a custom repository method that skips the count and builds `Paged<T>` itself.
+> **Two queries:** paging counts the matching rows, then fetches the page. If you already know the total, for example from a cache, write a custom repository method that skips the count and builds the page with `Paging.ToPage`.
 
 ---
 

@@ -294,7 +294,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext)
 
         var query = buildQuery();
 
-        return Paging.ToPage(query.Count(), Page(query, pageIndex, pageSize).ToList(), pageIndex, pageSize);
+        return Paging.ToPage(query.LongCount(), Page(query, pageIndex, pageSize).ToList(), pageIndex, pageSize);
     }
 
     /// <inheritdoc cref="ToPage{T}"/>
@@ -308,7 +308,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext)
         Paging.EnsureValid(pageIndex, pageSize);
 
         var query = buildQuery();
-        var totalCount = await query.CountAsync(cancellationToken);
+        var totalCount = await query.LongCountAsync(cancellationToken);
         var results = await Page(query, pageIndex, pageSize).ToListAsync(cancellationToken);
 
         return Paging.ToPage(totalCount, results, pageIndex, pageSize);

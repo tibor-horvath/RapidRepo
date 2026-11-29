@@ -81,12 +81,14 @@ Paged<Product> activeById = await unitOfWork.Products.GetAllPagedAsync(p => p.Is
 | `Paged<T>` property | Description |
 |---|---|
 | `Results` | Items on the current page |
-| `TotalCount` | Total matching records |
+| `TotalCount` | Total matching records, as a `long` |
 | `Page` | Current page index |
 | `PageSize` | Items per page |
-| `TotalPages` | Total number of pages |
+| `TotalPages` | Total number of pages, as a `long`; 0 when `PageSize` is not positive |
 | `HasNext` | Whether a next page exists |
 | `HasPrevious` | Whether a previous page exists |
+
+A `Paged<T>` is immutable: its properties are `init`-only, so a page always matches what was read. To map one, use a `with` expression, such as `page with { Results = dtos }`.
 
 `pageIndex` and `pageSize` must be at least 1; lower values throw `ArgumentOutOfRangeException`.
 

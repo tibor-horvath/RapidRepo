@@ -1,35 +1,41 @@
 ﻿namespace RapidRepo.Dtos;
 
 /// <summary>
-/// Represents a paged collection of items.
+/// One page of a paged read, with the number of items across all pages.
 /// </summary>
+/// <remarks>
+/// A page is immutable once read, so <see cref="TotalPages"/>, <see cref="HasPrevious"/> and <see cref="HasNext"/>
+/// always describe what was read. To map a page, use a <see langword="with"/> expression or
+/// <see cref="Repositories.Paging.ToPage{T}"/>.
+/// </remarks>
 /// <typeparam name="T">The type of items in the collection.</typeparam>
 public record Paged<T>
 {
     /// <summary>
-    /// Gets or sets the list of results.
+    /// Gets the items on the page.
     /// </summary>
-    public IList<T> Results { get; set; } = [];
+    public IList<T> Results { get; init; } = [];
 
     /// <summary>
-    /// Gets or sets the total count of items.
+    /// Gets the number of items across all pages.
     /// </summary>
-    public int TotalCount { get; set; }
+    public long TotalCount { get; init; }
 
     /// <summary>
-    /// Gets or sets the current page number.
+    /// Gets the 1-based page number.
     /// </summary>
-    public int Page { get; set; }
+    public int Page { get; init; }
 
     /// <summary>
-    /// Gets or sets the page size.
+    /// Gets the maximum number of items per page.
     /// </summary>
-    public int PageSize { get; set; }
+    public int PageSize { get; init; }
 
     /// <summary>
-    /// Gets the total number of pages.
+    /// Gets the number of pages, or 0 when <see cref="PageSize"/> is not positive. It cannot overflow.
     /// </summary>
-    public int TotalPages => (TotalCount + PageSize - 1) / PageSize;
+    public long TotalPages =>
+        PageSize <= 0 ? 0 : TotalCount / PageSize + (TotalCount % PageSize == 0 ? 0 : 1);
 
     /// <summary>
     /// Gets a value indicating whether there is a previous page.

@@ -284,7 +284,7 @@ internal sealed class LinqRepository<TEntity, TKey>(LinqUnitOfWork unitOfWork)
         var query = buildQuery();
         var results = query.Skip(Paging.Offset(pageIndex, pageSize)).Take(pageSize).ToList();
 
-        return Paging.ToPage(query.Count(), results, pageIndex, pageSize);
+        return Paging.ToPage(query.LongCount(), results, pageIndex, pageSize);
     }
 
     /// <summary>Runs a read synchronously, reporting any failure through the task.</summary>
