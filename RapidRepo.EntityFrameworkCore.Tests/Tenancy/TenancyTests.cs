@@ -267,6 +267,77 @@ public sealed class TenancyTests : IDisposable
         read.Memberships.Select(m => m.Role).Should().AllBe("member");
     }
 
+    // ── Specification reads ───────────────────────────────────────────────────
+
+    [Fact]
+    public async Task SpecificationReads_ReturnOnlyTheCurrentTenantsRows()
+    {
+        Seed(TenantA, new Order { Title = "a1" });
+        Seed(TenantA, new Order { Title = "a2" });
+        Seed(TenantB, new Order { Title = "b1" });
+        _tenant.Current = TenantA;
+        using var context = NewContext();
+        var repository = new EfRepository<Order, int>(context);
+        var all = new Specification<Order>().OrderBy(o => o.Title);
+
+        repository.GetAll(all).Select(o => o.Title).Should().Equal("a1", "a2");
+        repository.GetAll(all.Select(o => new { o.Title })).Select(o => o.Title).Should().Equal("a1", "a2");
+        repository.GetAllPaged(all, pageSize: 1).TotalCount.Should().Be(2);
+        (await repository.CountAsync(new Specification<Order>())).Should().Be(2);
+        repository.Any(Specification<Order>.Where(o => o.Title == "b1")).Should().BeFalse();
+        repository.GetFirstOrDefault(Specification<Order>.Where(o => o.Title == "b1")).Should().BeNull();
+    }
+
+    [Fact]
+    public void SpecificationReads_WithoutATenant_Throw()
+    {
+        Seed(TenantA, new Order());
+        _tenant.Current = Guid.Empty;
+        using var context = NewContext();
+        var repository = new EfRepository<Order, int>(context);
+        var all = new Specification<Order>();
+
+        Action[] reads =
+        [
+            () => repository.GetAll(all),
+            () => repository.GetAll(all.Select(o => new { o.Title })),
+            () => repository.Count(all),
+            () => repository.Any(all),
+            () => repository.GetFirstOrDefault(all),
+            () => repository.GetSingleOrDefault(all),
+            () => repository.GetAllPaged(all),
+        ];
+
+        foreach (var read in reads)
+            read.Should().Throw<TenantViolationException>();
+    }
+
+    [Fact]
+    public void SpecificationRead_WithIgnoreAllQueryFilters_Throws_OutsideAHostScope()
+    {
+        Seed(TenantA, new Order());
+        _tenant.Current = TenantA;
+        using var context = NewContext();
+        var options = new EfReadOptions<Order> { IgnoreAllQueryFilters = true };
+
+        var read = () => new EfRepository<Order, int>(context).GetAll(new Specification<Order>(), options);
+
+        read.Should().Throw<TenantViolationException>().WithMessage("*IgnoreAllQueryFilters*");
+    }
+
+    [Fact]
+    public void SpecificationRead_WithIncludeDeleted_KeepsTheTenantFilter()
+    {
+        Seed(TenantA, new Order { Title = "mine", DeletedAt = DateTime.UtcNow });
+        Seed(TenantB, new Order { Title = "theirs", DeletedAt = DateTime.UtcNow });
+        _tenant.Current = TenantA;
+        using var context = NewContext();
+
+        new EfRepository<Order, int>(context)
+            .GetAll(new Specification<Order>(), new ReadOptions { IncludeDeleted = true })
+            .Select(o => o.Title).Should().Equal("mine");
+    }
+
     // ── Lifting filters ───────────────────────────────────────────────────────
 
     [Fact]

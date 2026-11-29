@@ -65,10 +65,12 @@ internal static class IQueryableExtensions
             query = query.Where(condition);
         }
 
+#pragma warning disable RRMIG002 // Honoured until 10.0 removes it.
         if (efOptions?.OrderBy != null)
         {
             query = efOptions.OrderBy(query);
         }
+#pragma warning restore RRMIG002
         else if (orderBy != null)
         {
             query = query.ApplySortOrder(orderBy);
@@ -212,6 +214,28 @@ internal static class IQueryableExtensions
 
         if (TenantDbContexts.GetCurrentTenantId(context, keyType) is null)
             throw TenantViolationException.MissingTenant(typeof(TEntity), "read");
+    }
+
+    /// <summary>
+    /// Rejects a specification read whose order is given twice, by the specification and by
+    /// <see cref="EfReadOptions{TEntity}.OrderBy"/>. Reads without a specification keep the 9.x precedence, where the
+    /// options win.
+    /// </summary>
+    /// <param name="specificationOrder">The specification's order, if any.</param>
+    /// <param name="options">The read options, if any.</param>
+    /// <exception cref="ArgumentException">Both set an order.</exception>
+    public static void EnsureSingleOrder<TEntity>(SortOrder<TEntity>? specificationOrder, ReadOptions? options)
+        where TEntity : class
+    {
+#pragma warning disable RRMIG002 // Checked until 10.0 removes it.
+        if (specificationOrder is not null && options is EfReadOptions<TEntity> { OrderBy: not null })
+#pragma warning restore RRMIG002
+        {
+            throw new ArgumentException(
+                $"The read of {typeof(TEntity).Name} sets an order both on the specification and in " +
+                "EfReadOptions.OrderBy. Keep only the specification's order.",
+                nameof(options));
+        }
     }
 
     /// <summary>

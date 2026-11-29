@@ -17,4 +17,10 @@
     <None Include="..\assets\icon.png" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
+  <!-- The RRMIG002 migration analyzer ships inside this package, so every consumer of the read contract gets it. -->
+  <ItemGroup>
+    <ProjectReference Include="..\RapidRepo.Analyzers\RapidRepo.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="..\RapidRepo.Analyzers\bin\$(Configuration)\netstandard2.0\RapidRepo.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+
 </Project>

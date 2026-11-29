@@ -573,4 +573,519 @@ public interface IReadOnlyRepository<TEntity, in TKey>
         ReadOptions? options = null,
         CancellationToken cancellationToken = default)
         where TResult : class;
+
+    // Specification reads. They are default interface members that forward to the overloads above, so existing
+    // implementations keep compiling; providers override them to read directly. 10.0 makes them plain members.
+
+    /// <summary>
+    /// Checks if any entity matches the specification.
+    /// </summary>
+    /// <param name="specification">The specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>True if any entity matches, otherwise false.</returns>
+    bool Any(Specification<TEntity> specification, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return Any(specification.Criteria ?? MatchAll, options);
+    }
+
+    /// <summary>
+    /// Asynchronously checks if any entity matches the specification.
+    /// </summary>
+    /// <param name="specification">The specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>True if any entity matches, otherwise false.</returns>
+    Task<bool> AnyAsync(
+        Specification<TEntity> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return AnyAsync(specification.Criteria ?? MatchAll, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Counts the entities that match the specification.
+    /// </summary>
+    /// <param name="specification">The specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The number of matching entities.</returns>
+    int Count(Specification<TEntity> specification, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return Count(specification.Criteria, options);
+    }
+
+    /// <summary>
+    /// Asynchronously counts the entities that match the specification.
+    /// </summary>
+    /// <param name="specification">The specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The number of matching entities.</returns>
+    Task<int> CountAsync(
+        Specification<TEntity> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return CountAsync(specification.Criteria, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the first entity that matches the specification, in its order, or null if there is none.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The first matching entity, or null.</returns>
+    TEntity? GetFirstOrDefault(Specification<TEntity> specification, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetFirstOrDefault(specification.Criteria, specification.Order, options);
+    }
+
+    /// <summary>
+    /// Gets the projection of the first entity that matches the specification, in its order, or the default value
+    /// if there is none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projection of the first matching entity, or the default value.</returns>
+    TResult? GetFirstOrDefault<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetFirstOrDefault(specification.Selector, specification.Criteria, specification.Order, options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the first entity that matches the specification, in its order, or null if there is none.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The first matching entity, or null.</returns>
+    Task<TEntity?> GetFirstOrDefaultAsync(
+        Specification<TEntity> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetFirstOrDefaultAsync(specification.Criteria, specification.Order, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projection of the first entity that matches the specification, in its order, or the
+    /// default value if there is none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projection of the first matching entity, or the default value.</returns>
+    Task<TResult?> GetFirstOrDefaultAsync<TResult>(
+        Specification<TEntity, TResult> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetFirstOrDefaultAsync(
+            specification.Selector, specification.Criteria, specification.Order, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the first entity that matches the specification, in its order.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The first matching entity.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
+    TEntity GetFirst(Specification<TEntity> specification, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetFirst(specification.Criteria, specification.Order, options);
+    }
+
+    /// <summary>
+    /// Gets the projection of the first entity that matches the specification, in its order.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projection of the first matching entity.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
+    TResult GetFirst<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetFirst(specification.Selector, specification.Criteria, specification.Order, options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the first entity that matches the specification, in its order.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The first matching entity.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
+    Task<TEntity> GetFirstAsync(
+        Specification<TEntity> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetFirstAsync(specification.Criteria, specification.Order, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projection of the first entity that matches the specification, in its order.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projection of the first matching entity.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
+    Task<TResult> GetFirstAsync<TResult>(
+        Specification<TEntity, TResult> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetFirstAsync(
+            specification.Selector, specification.Criteria, specification.Order, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the only entity that matches the specification, or null if there is none.
+    /// </summary>
+    /// <param name="specification">The specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The only matching entity, or null.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
+    TEntity? GetSingleOrDefault(Specification<TEntity> specification, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetSingleOrDefault(specification.Criteria, options);
+    }
+
+    /// <summary>
+    /// Gets the projection of the only entity that matches the specification, or the default value if there is none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projection of the only matching entity, or the default value.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
+    TResult? GetSingleOrDefault<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetSingleOrDefault(specification.Selector, specification.Criteria, options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the only entity that matches the specification, or null if there is none.
+    /// </summary>
+    /// <param name="specification">The specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The only matching entity, or null.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
+    Task<TEntity?> GetSingleOrDefaultAsync(
+        Specification<TEntity> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetSingleOrDefaultAsync(specification.Criteria, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projection of the only entity that matches the specification, or the default value if
+    /// there is none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projection of the only matching entity, or the default value.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
+    Task<TResult?> GetSingleOrDefaultAsync<TResult>(
+        Specification<TEntity, TResult> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetSingleOrDefaultAsync(specification.Selector, specification.Criteria, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the only entity that matches the specification.
+    /// </summary>
+    /// <param name="specification">The specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The only matching entity.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
+    TEntity GetSingle(Specification<TEntity> specification, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetSingle(specification.Criteria, options);
+    }
+
+    /// <summary>
+    /// Gets the projection of the only entity that matches the specification.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projection of the only matching entity.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
+    TResult GetSingle<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetSingle(specification.Selector, specification.Criteria, options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the only entity that matches the specification.
+    /// </summary>
+    /// <param name="specification">The specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The only matching entity.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
+    Task<TEntity> GetSingleAsync(
+        Specification<TEntity> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetSingleAsync(specification.Criteria, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projection of the only entity that matches the specification.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projection of the only matching entity.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
+    Task<TResult> GetSingleAsync<TResult>(
+        Specification<TEntity, TResult> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetSingleAsync(specification.Selector, specification.Criteria, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets all entities that match the specification, in its order.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The matching entities.</returns>
+    IEnumerable<TEntity> GetAll(Specification<TEntity> specification, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetAll(specification.Criteria, specification.Order, options);
+    }
+
+    /// <summary>
+    /// Gets the projections of all entities that match the specification, in its order.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projections of the matching entities.</returns>
+    IEnumerable<TResult> GetAll<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetAll(specification.Selector, specification.Criteria, specification.Order, options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets all entities that match the specification, in its order.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The matching entities.</returns>
+    Task<IEnumerable<TEntity>> GetAllAsync(
+        Specification<TEntity> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetAllAsync(specification.Criteria, specification.Order, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projections of all entities that match the specification, in its order.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projections of the matching entities.</returns>
+    Task<IEnumerable<TResult>> GetAllAsync<TResult>(
+        Specification<TEntity, TResult> specification,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetAllAsync(
+            specification.Selector, specification.Criteria, specification.Order, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets one page of the entities that match the specification, in its order, or by <c>Id</c> when it has none.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per page.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The page, with the total number of matching entities.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
+    /// </exception>
+    Paged<TEntity> GetAllPaged(
+        Specification<TEntity> specification,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetAllPaged(specification.Criteria, specification.Order, pageIndex, pageSize, options);
+    }
+
+    /// <summary>
+    /// Gets one page of the projections of the entities that match the specification, in its order, or by
+    /// <c>Id</c> when it has none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per page.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The page, with the total number of matching entities.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
+    /// </exception>
+    Paged<TResult> GetAllPaged<TResult>(
+        Specification<TEntity, TResult> specification,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetAllPaged(
+            specification.Selector, specification.Criteria, specification.Order, pageIndex, pageSize, options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets one page of the entities that match the specification, in its order, or by <c>Id</c>
+    /// when it has none.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per page.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The page, with the total number of matching entities.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
+    /// </exception>
+    Task<Paged<TEntity>> GetAllPagedAsync(
+        Specification<TEntity> specification,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetAllPagedAsync(
+            specification.Criteria, specification.Order, pageIndex, pageSize, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets one page of the projections of the entities that match the specification, in its order,
+    /// or by <c>Id</c> when it has none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per page.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The page, with the total number of matching entities.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
+    /// </exception>
+    Task<Paged<TResult>> GetAllPagedAsync<TResult>(
+        Specification<TEntity, TResult> specification,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        return GetAllPagedAsync(
+            specification.Selector,
+            specification.Criteria,
+            specification.Order,
+            pageIndex,
+            pageSize,
+            options,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// The condition the specification <c>Any</c> members forward for a specification without criteria, since the
+    /// condition overload requires one.
+    /// </summary>
+    private static readonly Expression<Func<TEntity, bool>> MatchAll = _ => true;
 }

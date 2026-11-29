@@ -1,4 +1,4 @@
-using RapidRepo.Testing.Conformance;
+﻿using RapidRepo.Testing.Conformance;
 
 namespace RapidRepo.EntityFrameworkCore.Tests.Conformance;
 
@@ -10,6 +10,7 @@ public sealed class InMemorySoftDeleteConformanceTests : SoftDeleteConformanceTe
 public sealed class InMemoryAuditConformanceTests : AuditConformanceTests<EfInMemoryConformanceStore>;
 public sealed class InMemoryQueryConformanceTests : QueryConformanceTests<EfInMemoryConformanceStore>;
 public sealed class InMemoryQueryExpressionConformanceTests : QueryExpressionConformanceTests<EfInMemoryConformanceStore>;
+public sealed class InMemorySpecificationConformanceTests : SpecificationConformanceTests<EfInMemoryConformanceStore>;
 public sealed class InMemoryConcurrencyConformanceTests : ConcurrencyConformanceTests<EfInMemoryConformanceStore>;
 public sealed class InMemoryWriteRoutingConformanceTests : WriteRoutingConformanceTests<EfInMemoryConformanceStore>;
 
@@ -22,6 +23,7 @@ public sealed class SqliteSoftDeleteConformanceTests : SoftDeleteConformanceTest
 public sealed class SqliteAuditConformanceTests : AuditConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteQueryConformanceTests : QueryConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteQueryExpressionConformanceTests : QueryExpressionConformanceTests<EfSqliteConformanceStore>;
+public sealed class SqliteSpecificationConformanceTests : SpecificationConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteConcurrencyConformanceTests : ConcurrencyConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteConcurrencyAtomicityConformanceTests : ConcurrencyAtomicityConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteTransactionConformanceTests : TransactionConformanceTests<EfSqliteConformanceStore>;

@@ -62,11 +62,14 @@ var products = await repo.GetAllAsync(
 
 The 8.x names (`Repository<,>`, `BaseRepository<,>`, `ReadOnlyRepository<,>`, `WriteRepository<,>`, `UnitOfWork<>`) still compile but are obsolete (`RRMIG001`) and will be removed in 10.0.
 
+The read overloads that take an `orderBy`, or a `selector` with a `condition`, and `EfReadOptions.OrderBy` are deprecated (`RRMIG002`) in favour of specifications, and will be removed in 10.0.
+
 ## Documentation
 
 - [EF Core guide](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo.EntityFrameworkCore/entity-framework-core.md)
 - [EF Core registration](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo.EntityFrameworkCore/ef-core-registration.md)
 - [Migrating from 8.x to 9.0](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/migration/8.x-to-9.0.md)
+- [Migrating from 9.x to 10.0](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/migration/9.x-to-10.0.md) (in progress)
 - [RapidRepo documentation](https://github.com/tibor-horvath/RapidRepo#documentation)
 
 Source and issues: [github.com/tibor-horvath/RapidRepo](https://github.com/tibor-horvath/RapidRepo). Licensed under MIT.
