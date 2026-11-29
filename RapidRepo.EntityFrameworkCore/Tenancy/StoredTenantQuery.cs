@@ -26,7 +26,11 @@ namespace RapidRepo.EntityFrameworkCore.Internal;
 /// </remarks>
 internal static class StoredTenantQuery
 {
-    /// <summary>Keys per query for a single-column key, sent as one <c>IN</c> list parameter.</summary>
+    /// <summary>
+    /// Keys per query for a single-column key. The keys are a parameterized collection, which EF Core sends by default
+    /// as one parameter per key, padded to a bucket size (<c>IN (@Value1, @Value2, ...)</c>), so batches stay well
+    /// under the parameter limits of the databases (2100 on SQL Server).
+    /// </summary>
     private const int SingleKeyBatchSize = 500;
 
     /// <summary>
@@ -192,9 +196,7 @@ internal static class StoredTenantQuery
 
         foreach (var batch in keys.Chunk(keyProperties.Count == 1 ? SingleKeyBatchSize : CompositeKeyBatchSize))
         {
-            var query = (IQueryable<object?[]>)QueryMethod
-                .MakeGenericMethod(root.ClrType)
-                .Invoke(null, [context, keyProperties, batch, otherThanTenant])!;
+            var query = CreateQuery(context, root, keyProperties, batch, otherThanTenant);
 
             var rows = async ? await query.ToListAsync(cancellationToken) : query.ToList();
 
@@ -204,6 +206,19 @@ internal static class StoredTenantQuery
 
         return result;
     }
+
+    /// <summary>
+    /// Builds the query of one batch of <see cref="QueryAsync"/>: each row's key columns, then its stored tenant.
+    /// </summary>
+    internal static IQueryable<object?[]> CreateQuery(
+        DbContext context,
+        IEntityType root,
+        IReadOnlyList<IProperty> keyProperties,
+        KeyValues[] keys,
+        object? otherThanTenant) =>
+        (IQueryable<object?[]>)QueryMethod
+            .MakeGenericMethod(root.ClrType)
+            .Invoke(null, [context, keyProperties, keys, otherThanTenant])!;
 
     private static IQueryable<object?[]> Query<TRoot>(
         DbContext context,
@@ -230,7 +245,7 @@ internal static class StoredTenantQuery
                 typeof(Enumerable),
                 nameof(Enumerable.Contains),
                 [keyType],
-                Expression.Constant(values),
+                Parameterized(values, values.GetType()),
                 PropertyOf(keyProperties[0].Name, keyType));
         }
         else
@@ -239,7 +254,7 @@ internal static class StoredTenantQuery
                 .Select(key => keyProperties
                     .Select((p, i) => (Expression)Expression.Equal(
                         PropertyOf(p.Name, p.ClrType),
-                        Expression.Constant(key.Values[i], p.ClrType)))
+                        Parameterized(key.Values[i], p.ClrType)))
                     .Aggregate(Expression.AndAlso))
                 .Aggregate(Expression.OrElse);
         }
@@ -253,7 +268,7 @@ internal static class StoredTenantQuery
                 predicate,
                 Expression.NotEqual(
                     PropertyOf(TenantTraits.TenantIdPropertyName, tenantType),
-                    Expression.Constant(otherThanTenant, tenantType)));
+                    Parameterized(otherThanTenant, tenantType)));
         }
 
         var projection = Expression.NewArrayInit(
@@ -267,5 +282,23 @@ internal static class StoredTenantQuery
             .AsNoTracking()
             .Where(Expression.Lambda<Func<TRoot, bool>>(predicate, entity))
             .Select(Expression.Lambda<Func<TRoot, object?[]>>(projection, entity));
+    }
+
+    /// <summary>
+    /// A value EF Core sends as a SQL parameter. EF Core parameterizes a member read from a captured object, the way a
+    /// lambda's closure looks, but inlines a <see cref="ConstantExpression"/> as a literal, which compiles a new query
+    /// and adds a database plan for every distinct key set and tenant.
+    /// </summary>
+    private static MemberExpression Parameterized(object? value, Type type)
+    {
+        var holder = Activator.CreateInstance(typeof(Captured<>).MakeGenericType(type), value)!;
+
+        return Expression.Property(Expression.Constant(holder), nameof(Captured<object>.Value));
+    }
+
+    /// <summary>Holds a value the way a closure holds a captured variable.</summary>
+    private sealed class Captured<T>(T value)
+    {
+        public T Value { get; } = value;
     }
 }
