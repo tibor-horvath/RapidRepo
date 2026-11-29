@@ -48,7 +48,7 @@ public class PagedTests
         writable.Should().NotBeEmpty();
         writable.Should().OnlyContain(
             p => p.SetMethod!.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)),
-            "a page must stay consistent with what was read");
+            "the counts and page position must not be reassigned after the read");
     }
 
     [Fact]

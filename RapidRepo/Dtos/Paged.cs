@@ -4,8 +4,10 @@
 /// One page of a paged read, with the number of items across all pages.
 /// </summary>
 /// <remarks>
-/// A page is immutable once read, so <see cref="TotalPages"/>, <see cref="HasPrevious"/> and <see cref="HasNext"/>
-/// always describe what was read. To map a page, use a <see langword="with"/> expression or
+/// The properties are init-only, so the counts and the page position can't be reassigned once the page is built.
+/// <see cref="Results"/> is an <see cref="IList{T}"/>, though, and <see cref="Repositories.Paging.ToPage{T}"/> keeps
+/// the list it is given, so the items can still change through that list. To copy a page with other values of the
+/// same item type, use a <see langword="with"/> expression; to map it to another item type, build a new page with
 /// <see cref="Repositories.Paging.ToPage{T}"/>.
 /// </remarks>
 /// <typeparam name="T">The type of items in the collection.</typeparam>
