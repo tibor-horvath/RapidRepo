@@ -113,13 +113,36 @@ public class SpecificationBuilderReadTests : BaseReadOnlyRepositoryTest
         repository.SpecificationReads.Should().Be(2);
     }
 
+    [Fact]
+    public void ConditionAndSelectorReads_ReachAnOverriddenSpecificationOverload()
+    {
+        var repository = new CountingRepository(_dbContext);
+
+        repository.GetAll();
+        repository.GetAll(e => e.FirstName == "Ada");
+        repository.GetAll(e => new { e.LastName });
+
+        repository.SpecificationReads.Should().Be(2, "the selector read goes through the projecting overload");
+        repository.ProjectingReads.Should().Be(1);
+    }
+
     private sealed class CountingRepository(DbContext dbContext) : EfReadOnlyRepository<Employee, int>(dbContext)
     {
         public int SpecificationReads { get; private set; }
 
-        public override IEnumerable<Employee> GetAll(Specification<Employee> specification, ReadOptions? options = null)
+        public int ProjectingReads { get; private set; }
+
+        public override IEnumerable<Employee> GetAll(Specification<Employee>? specification = null, ReadOptions? options = null)
         {
             SpecificationReads++;
+            return base.GetAll(specification, options);
+        }
+
+        public override IEnumerable<TResult> GetAll<TResult>(
+            Specification<Employee, TResult> specification,
+            ReadOptions? options = null)
+        {
+            ProjectingReads++;
             return base.GetAll(specification, options);
         }
     }

@@ -70,8 +70,7 @@ public class GetPagedSelectorTests : BaseReadOnlyRepositoryTest
 
         // Act
         var result = _sut.GetAllPaged(
-            e => new EmployeeSummary(e.FirstName, e.LastName),
-            condition: e => e.Salary == 2000,
+            spec => spec.Where(e => e.Salary == 2000).Select(e => new EmployeeSummary(e.FirstName, e.LastName)),
             pageIndex: 1,
             pageSize: 10);
 

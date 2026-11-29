@@ -23,8 +23,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     where TId : notnull
 {
     /// <summary>
-    /// The order paging falls back to without a sort order, so pages are stable. <see cref="EfReadOptions{TEntity}.OrderBy"/>
-    /// still takes precedence over it.
+    /// The order paging falls back to without a sort order, so pages are stable.
     /// </summary>
     private static readonly SortOrder<TEntity> PageOrder = Paging.DefaultOrder<TEntity, TId>();
 
@@ -54,36 +53,6 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
 
         return Untracked(options: options).AnyAsync(ById(id), cancellationToken);
     }
-
-    /// <inheritdoc />
-    public virtual bool Any(Expression<Func<TEntity, bool>> condition, ReadOptions? options = null)
-    {
-        ArgumentNullException.ThrowIfNull(condition);
-
-        return Untracked(options: options).Any(condition);
-    }
-
-    /// <inheritdoc />
-    public virtual Task<bool> AnyAsync(
-        Expression<Func<TEntity, bool>> condition,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(condition);
-
-        return Untracked(options: options).AnyAsync(condition, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public virtual int Count(Expression<Func<TEntity, bool>>? condition = null, ReadOptions? options = null) =>
-        Untracked(condition, options: options).Count();
-
-    /// <inheritdoc />
-    public virtual Task<int> CountAsync(
-        Expression<Func<TEntity, bool>>? condition = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        Untracked(condition, options: options).CountAsync(cancellationToken);
 
     /// <inheritdoc />
     public virtual TEntity? GetById(TId id, ReadOptions? options = null)
@@ -185,316 +154,46 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         return await Untracked(ByIds(idList), options: options).Select(selector).ToListAsync(cancellationToken);
     }
 
-    /// <inheritdoc />
-    public virtual TEntity? GetFirstOrDefault(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null) =>
-        Read(condition, orderBy, options).FirstOrDefault();
+    // Specification reads: the one read pipeline. Override these to change how the repository reads; every
+    // other read overload forwards to them.
 
     /// <inheritdoc />
-    public virtual TResult? GetFirstOrDefault<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return Untracked(condition, orderBy, options).Select(selector).FirstOrDefault();
-    }
-
-    /// <inheritdoc />
-    public virtual Task<TEntity?> GetFirstOrDefaultAsync(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        Read(condition, orderBy, options).FirstOrDefaultAsync(cancellationToken);
-
-    /// <inheritdoc />
-    public virtual Task<TResult?> GetFirstOrDefaultAsync<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return Untracked(condition, orderBy, options).Select(selector).FirstOrDefaultAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public virtual TEntity GetFirst(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null) =>
-        Read(condition, orderBy, options).First();
-
-    /// <inheritdoc />
-    public virtual TResult GetFirst<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return Untracked(condition, orderBy, options).Select(selector).First();
-    }
-
-    /// <inheritdoc />
-    public virtual Task<TEntity> GetFirstAsync(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        Read(condition, orderBy, options).FirstAsync(cancellationToken);
-
-    /// <inheritdoc />
-    public virtual Task<TResult> GetFirstAsync<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return Untracked(condition, orderBy, options).Select(selector).FirstAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public virtual TEntity? GetSingleOrDefault(
-        Expression<Func<TEntity, bool>>? condition = null,
-        ReadOptions? options = null) =>
-        Read(condition, options: options).SingleOrDefault();
-
-    /// <inheritdoc />
-    public virtual TResult? GetSingleOrDefault<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        ReadOptions? options = null)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return Untracked(condition, options: options).Select(selector).SingleOrDefault();
-    }
-
-    /// <inheritdoc />
-    public virtual Task<TEntity?> GetSingleOrDefaultAsync(
-        Expression<Func<TEntity, bool>>? condition = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        Read(condition, options: options).SingleOrDefaultAsync(cancellationToken);
-
-    /// <inheritdoc />
-    public virtual Task<TResult?> GetSingleOrDefaultAsync<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return Untracked(condition, options: options).Select(selector).SingleOrDefaultAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public virtual TEntity GetSingle(
-        Expression<Func<TEntity, bool>>? condition = null,
-        ReadOptions? options = null) =>
-        Read(condition, options: options).Single();
-
-    /// <inheritdoc />
-    public virtual TResult GetSingle<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        ReadOptions? options = null)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return Untracked(condition, options: options).Select(selector).Single();
-    }
-
-    /// <inheritdoc />
-    public virtual Task<TEntity> GetSingleAsync(
-        Expression<Func<TEntity, bool>>? condition = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        Read(condition, options: options).SingleAsync(cancellationToken);
-
-    /// <inheritdoc />
-    public virtual Task<TResult> GetSingleAsync<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return Untracked(condition, options: options).Select(selector).SingleAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public virtual IEnumerable<TEntity> GetAll(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null) =>
-        Read(condition, orderBy, options).ToList();
-
-    /// <inheritdoc />
-    public virtual IEnumerable<TResult> GetAll<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return Untracked(condition, orderBy, options).Select(selector).ToList();
-    }
-
-    /// <inheritdoc />
-    public virtual async Task<IEnumerable<TEntity>> GetAllAsync(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        await Read(condition, orderBy, options).ToListAsync(cancellationToken);
-
-    /// <inheritdoc />
-    public virtual async Task<IEnumerable<TResult>> GetAllAsync<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-
-        return await Untracked(condition, orderBy, options).Select(selector).ToListAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public virtual Paged<TEntity> GetAllPaged(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null)
-    {
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = Read(condition, orderBy ?? PageOrder, options);
-
-        return Paging.ToPage(query.Count(), Page(query, pageIndex, pageSize).ToList(), pageIndex, pageSize);
-    }
-
-    /// <inheritdoc />
-    public virtual Paged<TResult> GetAllPaged<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = Untracked(condition, orderBy ?? PageOrder, options);
-
-        return Paging.ToPage(query.Count(), Page(query.Select(selector), pageIndex, pageSize).ToList(), pageIndex, pageSize);
-    }
-
-    /// <inheritdoc />
-    public virtual async Task<Paged<TEntity>> GetAllPagedAsync(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = Read(condition, orderBy ?? PageOrder, options);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var results = await Page(query, pageIndex, pageSize).ToListAsync(cancellationToken);
-
-        return Paging.ToPage(totalCount, results, pageIndex, pageSize);
-    }
-
-    /// <inheritdoc />
-    public virtual async Task<Paged<TResult>> GetAllPagedAsync<TResult>(
-        Expression<Func<TEntity, TResult>> selector,
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class
-    {
-        ArgumentNullException.ThrowIfNull(selector);
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = Untracked(condition, orderBy ?? PageOrder, options);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var results = await Page(query.Select(selector), pageIndex, pageSize).ToListAsync(cancellationToken);
-
-        return Paging.ToPage(totalCount, results, pageIndex, pageSize);
-    }
-
-    /// <inheritdoc />
-    public virtual bool Any(Specification<TEntity> specification, ReadOptions? options = null) =>
+    public virtual bool Any(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
         ReadSpecification(specification, options, ordered: false, allowTracking: false).Any();
 
     /// <inheritdoc />
     public virtual Task<bool> AnyAsync(
-        Specification<TEntity> specification,
+        Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
         ReadSpecification(specification, options, ordered: false, allowTracking: false).AnyAsync(cancellationToken);
 
     /// <inheritdoc />
-    public virtual int Count(Specification<TEntity> specification, ReadOptions? options = null) =>
+    public virtual int Count(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
         ReadSpecification(specification, options, ordered: false, allowTracking: false).Count();
 
     /// <inheritdoc />
     public virtual Task<int> CountAsync(
-        Specification<TEntity> specification,
+        Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
         ReadSpecification(specification, options, ordered: false, allowTracking: false).CountAsync(cancellationToken);
 
     /// <inheritdoc />
-    public virtual TEntity? GetFirstOrDefault(Specification<TEntity> specification, ReadOptions? options = null) =>
+    public virtual TEntity? GetFirstOrDefault(
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null) =>
         ReadSpecification(specification, options).FirstOrDefault();
 
     /// <inheritdoc />
     public virtual TResult? GetFirstOrDefault<TResult>(
         Specification<TEntity, TResult> specification,
-        ReadOptions? options = null)
-        where TResult : class =>
+        ReadOptions? options = null) =>
         Project(specification, options).FirstOrDefault();
 
     /// <inheritdoc />
     public virtual Task<TEntity?> GetFirstOrDefaultAsync(
-        Specification<TEntity> specification,
+        Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
         ReadSpecification(specification, options).FirstOrDefaultAsync(cancellationToken);
@@ -503,22 +202,22 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public virtual Task<TResult?> GetFirstOrDefaultAsync<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         Project(specification, options).FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
-    public virtual TEntity GetFirst(Specification<TEntity> specification, ReadOptions? options = null) =>
+    public virtual TEntity GetFirst(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
         ReadSpecification(specification, options).First();
 
     /// <inheritdoc />
-    public virtual TResult GetFirst<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options = null)
-        where TResult : class =>
+    public virtual TResult GetFirst<TResult>(
+        Specification<TEntity, TResult> specification,
+        ReadOptions? options = null) =>
         Project(specification, options).First();
 
     /// <inheritdoc />
     public virtual Task<TEntity> GetFirstAsync(
-        Specification<TEntity> specification,
+        Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
         ReadSpecification(specification, options).FirstAsync(cancellationToken);
@@ -527,24 +226,24 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public virtual Task<TResult> GetFirstAsync<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         Project(specification, options).FirstAsync(cancellationToken);
 
     /// <inheritdoc />
-    public virtual TEntity? GetSingleOrDefault(Specification<TEntity> specification, ReadOptions? options = null) =>
+    public virtual TEntity? GetSingleOrDefault(
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null) =>
         ReadSpecification(specification, options, ordered: false).SingleOrDefault();
 
     /// <inheritdoc />
     public virtual TResult? GetSingleOrDefault<TResult>(
         Specification<TEntity, TResult> specification,
-        ReadOptions? options = null)
-        where TResult : class =>
+        ReadOptions? options = null) =>
         Project(specification, options, ordered: false).SingleOrDefault();
 
     /// <inheritdoc />
     public virtual Task<TEntity?> GetSingleOrDefaultAsync(
-        Specification<TEntity> specification,
+        Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
         ReadSpecification(specification, options, ordered: false).SingleOrDefaultAsync(cancellationToken);
@@ -553,22 +252,22 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public virtual Task<TResult?> GetSingleOrDefaultAsync<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         Project(specification, options, ordered: false).SingleOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
-    public virtual TEntity GetSingle(Specification<TEntity> specification, ReadOptions? options = null) =>
+    public virtual TEntity GetSingle(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
         ReadSpecification(specification, options, ordered: false).Single();
 
     /// <inheritdoc />
-    public virtual TResult GetSingle<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options = null)
-        where TResult : class =>
+    public virtual TResult GetSingle<TResult>(
+        Specification<TEntity, TResult> specification,
+        ReadOptions? options = null) =>
         Project(specification, options, ordered: false).Single();
 
     /// <inheritdoc />
     public virtual Task<TEntity> GetSingleAsync(
-        Specification<TEntity> specification,
+        Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
         ReadSpecification(specification, options, ordered: false).SingleAsync(cancellationToken);
@@ -577,24 +276,24 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public virtual Task<TResult> GetSingleAsync<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         Project(specification, options, ordered: false).SingleAsync(cancellationToken);
 
     /// <inheritdoc />
-    public virtual IEnumerable<TEntity> GetAll(Specification<TEntity> specification, ReadOptions? options = null) =>
+    public virtual IEnumerable<TEntity> GetAll(
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null) =>
         ReadSpecification(specification, options).ToList();
 
     /// <inheritdoc />
     public virtual IEnumerable<TResult> GetAll<TResult>(
         Specification<TEntity, TResult> specification,
-        ReadOptions? options = null)
-        where TResult : class =>
+        ReadOptions? options = null) =>
         Project(specification, options).ToList();
 
     /// <inheritdoc />
     public virtual async Task<IEnumerable<TEntity>> GetAllAsync(
-        Specification<TEntity> specification,
+        Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
         await ReadSpecification(specification, options).ToListAsync(cancellationToken);
@@ -603,78 +302,252 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public virtual async Task<IEnumerable<TResult>> GetAllAsync<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         await Project(specification, options).ToListAsync(cancellationToken);
 
     /// <inheritdoc />
     public virtual Paged<TEntity> GetAllPaged(
-        Specification<TEntity> specification,
+        Specification<TEntity>? specification = null,
         int pageIndex = 1,
         int pageSize = 10,
-        ReadOptions? options = null)
-    {
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = ReadSpecification(specification, options, fallbackOrder: PageOrder);
-
-        return Paging.ToPage(query.Count(), Page(query, pageIndex, pageSize).ToList(), pageIndex, pageSize);
-    }
+        ReadOptions? options = null) =>
+        ToPage(ReadSpecification(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
 
     /// <inheritdoc />
     public virtual Paged<TResult> GetAllPaged<TResult>(
         Specification<TEntity, TResult> specification,
         int pageIndex = 1,
         int pageSize = 10,
-        ReadOptions? options = null)
-        where TResult : class
-    {
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = ReadSpecification(specification, options, allowTracking: false, fallbackOrder: PageOrder);
-        var totalCount = query.Count();
-        var results = Page(query.Select(specification.Selector), pageIndex, pageSize).ToList();
-
-        return Paging.ToPage(totalCount, results, pageIndex, pageSize);
-    }
+        ReadOptions? options = null) =>
+        ToPage(Project(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
 
     /// <inheritdoc />
-    public virtual async Task<Paged<TEntity>> GetAllPagedAsync(
-        Specification<TEntity> specification,
+    public virtual Task<Paged<TEntity>> GetAllPagedAsync(
+        Specification<TEntity>? specification = null,
         int pageIndex = 1,
         int pageSize = 10,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = ReadSpecification(specification, options, fallbackOrder: PageOrder);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var results = await Page(query, pageIndex, pageSize).ToListAsync(cancellationToken);
-
-        return Paging.ToPage(totalCount, results, pageIndex, pageSize);
-    }
+        CancellationToken cancellationToken = default) =>
+        ToPageAsync(
+            ReadSpecification(specification, options, fallbackOrder: PageOrder),
+            pageIndex,
+            pageSize,
+            cancellationToken);
 
     /// <inheritdoc />
-    public virtual async Task<Paged<TResult>> GetAllPagedAsync<TResult>(
+    public virtual Task<Paged<TResult>> GetAllPagedAsync<TResult>(
         Specification<TEntity, TResult> specification,
         int pageIndex = 1,
         int pageSize = 10,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class
+        CancellationToken cancellationToken = default) =>
+        ToPageAsync(Project(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize, cancellationToken);
+
+    // Condition and selector reads: shorthands for a specification with only criteria, or only a projection.
+
+    /// <inheritdoc />
+    public virtual bool Any(Expression<Func<TEntity, bool>> condition, ReadOptions? options = null)
     {
-        Paging.EnsureValid(pageIndex, pageSize);
+        ArgumentNullException.ThrowIfNull(condition);
 
-        var query = ReadSpecification(specification, options, allowTracking: false, fallbackOrder: PageOrder);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var results = await Page(query.Select(specification.Selector), pageIndex, pageSize).ToListAsync(cancellationToken);
-
-        return Paging.ToPage(totalCount, results, pageIndex, pageSize);
+        return Any(Matching(condition), options);
     }
 
-    // Builder reads. They are not virtual: they forward to the specification overloads above, which subclasses
-    // override. The class declares them because default interface members are not visible on class-typed receivers.
+    /// <inheritdoc />
+    public virtual Task<bool> AnyAsync(
+        Expression<Func<TEntity, bool>> condition,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+
+        return AnyAsync(Matching(condition), options, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public virtual int Count(Expression<Func<TEntity, bool>>? condition, ReadOptions? options = null) =>
+        Count(Matching(condition), options);
+
+    /// <inheritdoc />
+    public virtual Task<int> CountAsync(
+        Expression<Func<TEntity, bool>>? condition,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        CountAsync(Matching(condition), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual TEntity? GetFirstOrDefault(
+        Expression<Func<TEntity, bool>>? condition,
+        ReadOptions? options = null) =>
+        GetFirstOrDefault(Matching(condition), options);
+
+    /// <inheritdoc />
+    public virtual TResult? GetFirstOrDefault<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetFirstOrDefault(Projecting(selector), options);
+
+    /// <inheritdoc />
+    public virtual Task<TEntity?> GetFirstOrDefaultAsync(
+        Expression<Func<TEntity, bool>>? condition,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetFirstOrDefaultAsync(Matching(condition), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<TResult?> GetFirstOrDefaultAsync<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetFirstOrDefaultAsync(Projecting(selector), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual TEntity GetFirst(Expression<Func<TEntity, bool>>? condition, ReadOptions? options = null) =>
+        GetFirst(Matching(condition), options);
+
+    /// <inheritdoc />
+    public virtual TResult GetFirst<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetFirst(Projecting(selector), options);
+
+    /// <inheritdoc />
+    public virtual Task<TEntity> GetFirstAsync(
+        Expression<Func<TEntity, bool>>? condition,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetFirstAsync(Matching(condition), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<TResult> GetFirstAsync<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetFirstAsync(Projecting(selector), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual TEntity? GetSingleOrDefault(
+        Expression<Func<TEntity, bool>>? condition,
+        ReadOptions? options = null) =>
+        GetSingleOrDefault(Matching(condition), options);
+
+    /// <inheritdoc />
+    public virtual TResult? GetSingleOrDefault<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetSingleOrDefault(Projecting(selector), options);
+
+    /// <inheritdoc />
+    public virtual Task<TEntity?> GetSingleOrDefaultAsync(
+        Expression<Func<TEntity, bool>>? condition,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetSingleOrDefaultAsync(Matching(condition), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<TResult?> GetSingleOrDefaultAsync<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetSingleOrDefaultAsync(Projecting(selector), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual TEntity GetSingle(Expression<Func<TEntity, bool>>? condition, ReadOptions? options = null) =>
+        GetSingle(Matching(condition), options);
+
+    /// <inheritdoc />
+    public virtual TResult GetSingle<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetSingle(Projecting(selector), options);
+
+    /// <inheritdoc />
+    public virtual Task<TEntity> GetSingleAsync(
+        Expression<Func<TEntity, bool>>? condition,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetSingleAsync(Matching(condition), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<TResult> GetSingleAsync<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetSingleAsync(Projecting(selector), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual IEnumerable<TEntity> GetAll(
+        Expression<Func<TEntity, bool>>? condition,
+        ReadOptions? options = null) =>
+        GetAll(Matching(condition), options);
+
+    /// <inheritdoc />
+    public virtual IEnumerable<TResult> GetAll<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetAll(Projecting(selector), options);
+
+    /// <inheritdoc />
+    public virtual Task<IEnumerable<TEntity>> GetAllAsync(
+        Expression<Func<TEntity, bool>>? condition,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetAllAsync(Matching(condition), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<IEnumerable<TResult>> GetAllAsync<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetAllAsync(Projecting(selector), options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Paged<TEntity> GetAllPaged(
+        Expression<Func<TEntity, bool>>? condition,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null) =>
+        GetAllPaged(Matching(condition), pageIndex, pageSize, options);
+
+    /// <inheritdoc />
+    public virtual Paged<TResult> GetAllPaged<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetAllPaged(Projecting(selector), pageIndex, pageSize, options);
+
+    /// <inheritdoc />
+    public virtual Task<Paged<TEntity>> GetAllPagedAsync(
+        Expression<Func<TEntity, bool>>? condition,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetAllPagedAsync(Matching(condition), pageIndex, pageSize, options, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<Paged<TResult>> GetAllPagedAsync<TResult>(
+        Expression<Func<TEntity, TResult>> selector,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetAllPagedAsync(Projecting(selector), pageIndex, pageSize, options, cancellationToken);
+
+    // Builder reads. They are not virtual: they forward to the specification reads, which subclasses override.
 
     /// <inheritdoc />
     public bool Any(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null) =>
@@ -707,8 +580,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     /// <inheritdoc />
     public TResult? GetFirstOrDefault<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
-        ReadOptions? options = null)
-        where TResult : class =>
+        ReadOptions? options = null) =>
         GetFirstOrDefault(Build(build), options);
 
     /// <inheritdoc />
@@ -722,8 +594,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public Task<TResult?> GetFirstOrDefaultAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         GetFirstOrDefaultAsync(Build(build), options, cancellationToken);
 
     /// <inheritdoc />
@@ -735,8 +606,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     /// <inheritdoc />
     public TResult GetFirst<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
-        ReadOptions? options = null)
-        where TResult : class =>
+        ReadOptions? options = null) =>
         GetFirst(Build(build), options);
 
     /// <inheritdoc />
@@ -750,8 +620,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public Task<TResult> GetFirstAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         GetFirstAsync(Build(build), options, cancellationToken);
 
     /// <inheritdoc />
@@ -763,8 +632,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     /// <inheritdoc />
     public TResult? GetSingleOrDefault<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
-        ReadOptions? options = null)
-        where TResult : class =>
+        ReadOptions? options = null) =>
         GetSingleOrDefault(Build(build), options);
 
     /// <inheritdoc />
@@ -778,8 +646,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public Task<TResult?> GetSingleOrDefaultAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         GetSingleOrDefaultAsync(Build(build), options, cancellationToken);
 
     /// <inheritdoc />
@@ -791,8 +658,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     /// <inheritdoc />
     public TResult GetSingle<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
-        ReadOptions? options = null)
-        where TResult : class =>
+        ReadOptions? options = null) =>
         GetSingle(Build(build), options);
 
     /// <inheritdoc />
@@ -806,8 +672,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public Task<TResult> GetSingleAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         GetSingleAsync(Build(build), options, cancellationToken);
 
     /// <inheritdoc />
@@ -819,8 +684,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     /// <inheritdoc />
     public IEnumerable<TResult> GetAll<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
-        ReadOptions? options = null)
-        where TResult : class =>
+        ReadOptions? options = null) =>
         GetAll(Build(build), options);
 
     /// <inheritdoc />
@@ -834,8 +698,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     public Task<IEnumerable<TResult>> GetAllAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         GetAllAsync(Build(build), options, cancellationToken);
 
     /// <inheritdoc />
@@ -851,8 +714,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         int pageIndex = 1,
         int pageSize = 10,
-        ReadOptions? options = null)
-        where TResult : class =>
+        ReadOptions? options = null) =>
         GetAllPaged(Build(build), pageIndex, pageSize, options);
 
     /// <inheritdoc />
@@ -870,8 +732,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         int pageIndex = 1,
         int pageSize = 10,
         ReadOptions? options = null,
-        CancellationToken cancellationToken = default)
-        where TResult : class =>
+        CancellationToken cancellationToken = default) =>
         GetAllPagedAsync(Build(build), pageIndex, pageSize, options, cancellationToken);
 
     /// <summary>
@@ -885,61 +746,42 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     /// <see cref="EfReadOptions{TEntity}"/> for includes, tracking and split queries.
     /// </param>
     /// <returns>The query. A <see cref="Specification{TEntity, TResult}"/>'s selector is not applied.</returns>
-    /// <exception cref="ArgumentException">
-    /// Both the specification and <see cref="EfReadOptions{TEntity}"/> set an order.
-    /// </exception>
     protected IQueryable<TEntity> BuildQuery(Specification<TEntity>? specification, ReadOptions? options = null) =>
-        ReadSpecification(specification ?? AllEntities, options);
-
-    /// <summary>
-    /// Builds a queryable for <typeparamref name="TEntity"/> with the standard read pipeline applied.
-    /// Use this in custom repository methods to avoid duplicating the option handling.
-    /// </summary>
-    /// <param name="condition">The filter, if any.</param>
-    /// <param name="orderBy">The sort order, if any.</param>
-    /// <param name="options">
-    /// The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>. Pass
-    /// <see cref="EfReadOptions{TEntity}"/> for includes, tracking and split queries.
-    /// </param>
-    /// <returns>The query.</returns>
-    [Obsolete(ReadObsoletions.BuildQuery, DiagnosticId = ReadObsoletions.DiagnosticId, UrlFormat = ReadObsoletions.UrlFormat)]
-    protected IQueryable<TEntity> BuildQuery(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null) =>
-        Read(condition, orderBy, options);
+        ReadSpecification(specification, options);
 
     /// <summary>
     /// Builds a tracking query, unless the options turn tracking off.
     /// </summary>
-    private IQueryable<TEntity> Read(
+    private IQueryable<TEntity> Read(Expression<Func<TEntity, bool>>? condition = null, ReadOptions? options = null) =>
+        DbContext.Set<TEntity>().ApplyRead(condition, options: options, context: DbContext);
+
+    /// <summary>
+    /// Builds a no-tracking query, for projections and aggregates.
+    /// </summary>
+    private IQueryable<TEntity> Untracked(
         Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
         ReadOptions? options = null) =>
-        DbContext.Set<TEntity>().ApplyRead(condition, orderBy, options, context: DbContext);
+        DbContext.Set<TEntity>().ApplyRead(condition, options: options, allowTracking: false, context: DbContext);
 
     /// <summary>
     /// Builds the query of a specification read.
     /// </summary>
-    /// <param name="specification">The specification.</param>
+    /// <param name="specification">The specification, or <see langword="null"/> for every entity.</param>
     /// <param name="options">The read options.</param>
     /// <param name="ordered">Whether the read depends on the order; counts, existence checks and single reads do not.</param>
     /// <param name="allowTracking"><see langword="false"/> for projections and aggregates.</param>
-    /// <param name="fallbackOrder">The order to use when neither the specification nor the options give one.</param>
+    /// <param name="fallbackOrder">The order to use when the specification gives none.</param>
     private IQueryable<TEntity> ReadSpecification(
-        Specification<TEntity> specification,
+        Specification<TEntity>? specification,
         ReadOptions? options,
         bool ordered = true,
         bool allowTracking = true,
         SortOrder<TEntity>? fallbackOrder = null)
     {
-        ArgumentNullException.ThrowIfNull(specification);
-        IQueryableExtensions.EnsureSingleOrder(specification.Order, options);
-
-        var order = ordered ? specification.Order ?? fallbackOrder : null;
+        var order = ordered ? specification?.Order ?? fallbackOrder : null;
 
         return DbContext.Set<TEntity>()
-            .ApplyRead(specification.Criteria, order, options, allowTracking, DbContext);
+            .ApplyRead(specification?.Criteria, order, options, allowTracking, DbContext);
     }
 
     /// <summary>
@@ -948,11 +790,27 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     private IQueryable<TResult> Project<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options,
-        bool ordered = true)
-        where TResult : class =>
-        ReadSpecification(specification, options, ordered, allowTracking: false).Select(specification.Selector);
+        bool ordered = true,
+        SortOrder<TEntity>? fallbackOrder = null)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
 
-    private static readonly Specification<TEntity> AllEntities = new();
+        return ReadSpecification(specification, options, ordered, allowTracking: false, fallbackOrder)
+            .Select(specification.Selector);
+    }
+
+    /// <summary>
+    /// The specification of a condition read: the condition as its criteria, or every entity for
+    /// <see langword="null"/>.
+    /// </summary>
+    private static Specification<TEntity> Matching(Expression<Func<TEntity, bool>>? condition) => new(condition);
+
+    /// <summary>
+    /// The specification of a selector read: every entity, projected.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="selector"/> is null.</exception>
+    private static Specification<TEntity, TResult> Projecting<TResult>(Expression<Func<TEntity, TResult>> selector) =>
+        new(selector);
 
     /// <summary>
     /// Runs the lambda of a builder read once, against a fresh <see cref="SpecificationBuilder{TEntity}"/>.
@@ -965,18 +823,34 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         return build(default);
     }
 
-    /// <summary>
-    /// Builds a no-tracking query, for projections and aggregates.
-    /// </summary>
-    private IQueryable<TEntity> Untracked(
-        Expression<Func<TEntity, bool>>? condition = null,
-        SortOrder<TEntity>? orderBy = null,
-        ReadOptions? options = null) =>
-        DbContext.Set<TEntity>().ApplyRead(condition, orderBy, options, allowTracking: false, context: DbContext);
-
     private static Expression<Func<TEntity, bool>> ById(TId id) => e => id.Equals(e.Id);
 
     private static Expression<Func<TEntity, bool>> ByIds(ICollection<TId> ids) => e => ids.Contains(e.Id);
+
+    /// <summary>
+    /// Reads one page of an ordered query, with the number of rows across all pages.
+    /// </summary>
+    private static Paged<T> ToPage<T>(IQueryable<T> query, int pageIndex, int pageSize)
+    {
+        Paging.EnsureValid(pageIndex, pageSize);
+
+        return Paging.ToPage(query.Count(), Page(query, pageIndex, pageSize).ToList(), pageIndex, pageSize);
+    }
+
+    /// <inheritdoc cref="ToPage{T}"/>
+    private static async Task<Paged<T>> ToPageAsync<T>(
+        IQueryable<T> query,
+        int pageIndex,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        Paging.EnsureValid(pageIndex, pageSize);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var results = await Page(query, pageIndex, pageSize).ToListAsync(cancellationToken);
+
+        return Paging.ToPage(totalCount, results, pageIndex, pageSize);
+    }
 
     private static IQueryable<T> Page<T>(IQueryable<T> query, int pageIndex, int pageSize) =>
         query.Skip(Paging.Offset(pageIndex, pageSize)).Take(pageSize);

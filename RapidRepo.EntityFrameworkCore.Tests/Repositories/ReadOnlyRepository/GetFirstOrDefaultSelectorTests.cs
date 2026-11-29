@@ -58,7 +58,7 @@ public class GetFirstOrDefaultSelectorTests : BaseReadOnlyRepositoryTest
         DetachAllEntities();
 
         // Act
-        var result = _sut.GetFirstOrDefault(e => new { e.FirstName, e.LastName }, x => x.FirstName == "Jack");
+        var result = _sut.GetFirstOrDefault(spec => spec.Where(x => x.FirstName == "Jack").Select(e => new { e.FirstName, e.LastName }));
 
         // Assert
         result.Should().BeNull();

@@ -62,17 +62,9 @@ public sealed class PagingOrderTests : IDisposable
     [Fact]
     public void GetAllPaged_WithASortOrder_OrdersByItInstead()
     {
-        _sut.GetAllPaged(orderBy: SortOrder<Widget>.By(w => w.Name), pageSize: 1);
+        _sut.GetAllPaged(spec => spec.OrderBy(w => w.Name), pageSize: 1);
 
         PageCommand().Should().Contain("ORDER BY \"w\".\"Name\"").And.NotContain("ORDER BY \"w\".\"Id\"");
-    }
-
-    [Fact]
-    public void GetAllPaged_WithAnEfOrderBy_UsesItInsteadOfTheKey()
-    {
-        _sut.GetAllPaged(pageSize: 1, options: new EfReadOptions<Widget> { OrderBy = q => q.OrderByDescending(w => w.Rank) });
-
-        PageCommand().Should().Contain("ORDER BY \"w\".\"Rank\" DESC");
     }
 
     [Fact]

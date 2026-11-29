@@ -9,7 +9,7 @@ RapidRepo's core package defines the contracts and the rules; a provider impleme
 | Type | Namespace | What it holds |
 |---|---|---|
 | `IReadOnlyRepository<,>`, `IWriteRepository<,>`, `IRepository<,>`, `IUnitOfWork<>` | `RapidRepo.Repositories.Interfaces`, `RapidRepo.UnitOfWork` | The contracts application code depends on |
-| `ReadOptions`, `SortOrder<T>` | `RapidRepo.Repositories` | Read options and a declarative sort order, both inspectable |
+| `Specification<T>`, `ReadOptions`, `SortOrder<T>` | `RapidRepo.Repositories` | What to read (criteria, order, projection) and how, all inspectable |
 | `Paging` | `RapidRepo.Repositories` | Page validation, the page offset, the default page order and building `Paged<T>` |
 | `WriteRepositoryBase<TEntity, TKey>` | `RapidRepo.Repositories` | Soft vs. hard delete, restore, argument guards and error messages |
 | `UnitOfWorkBase<TUserKey>` | `RapidRepo.UnitOfWork` | `Commit`/`CommitAsync`, the commit sequence (tenant rules, audit, versions, rollback on failure), `GetRepository`, `ResolveRepository`, and the auditor |
@@ -43,6 +43,8 @@ A change-tracking provider starts tracking the entity in `StageDeletionChange` b
 
 Implement `IReadOnlyRepository<TEntity, TKey>`:
 
+- Read in the specification members. A `null` `Specification<TEntity>` means every entity; a `null` projecting specification throws `ArgumentNullException`. The other overloads of each read can forward to them: a condition as `new Specification<TEntity>(condition)`, a selector as `new Specification<TEntity, TResult>(selector)`, and a builder as `build(default)` after a `null` check. `Any` requires its condition.
+- Single reads, `Any` and `Count` ignore the specification's order.
 - Translate `Expression<Func<TEntity, bool>>` conditions for your store. Throw `NotSupportedException` for expressions you cannot translate; never fall back to filtering on the client. Every provider must support at least the conditions below; `QueryExpressionConformanceTests` checks them.
 - Run selectors in the store when you can. A provider that cannot translate them may load the matching rows and apply the compiled selector in memory: the result is the same, only more columns are read. Filtering, sorting and paging must still happen in the store.
 - Translate `SortOrder<TEntity>.Keys` into your ordering. Each key is a direct property access; throw `NotSupportedException` for anything else you cannot translate.

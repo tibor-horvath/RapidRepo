@@ -130,7 +130,9 @@ public class ProductRepository(AppDbContext context) : EfRepository<Product, lon
 
 ### Custom `IReadOnlyRepository` implementations
 
-The specification reads are default interface members that forward to the condition overloads, so an implementation written before they existed keeps compiling and gets them for free. A provider overrides them to read directly. In 10.0 they become ordinary members that every implementation provides.
+Every read member is an ordinary interface member, so an implementation provides all of them. The specification reads do the work; the condition, selector and builder overloads can forward to them, as `EfReadOnlyRepository` does. See [Writing a provider](providers.md#reads).
+
+A class derived from `EfReadOnlyRepository` or `EfRepository` gets every read from the base class. Override a specification read, such as `GetAll(Specification<TEntity>?, ReadOptions?)`, to change how the repository reads: the condition, selector and builder overloads of the same read go through it.
 
 For queries the contract cannot express, the EF provider offers `Query()` and `BuildQuery()`. See [Custom queries](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#custom-queries).
 

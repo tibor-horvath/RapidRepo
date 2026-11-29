@@ -34,7 +34,7 @@ public abstract class QueryConformanceTests<TStore> : ConformanceTests<TStore>
 
         var order = SortOrder<Widget>.ByDescending(w => w.Rank).ThenBy(w => w.Name);
 
-        InNewSession(s => s.Widgets().GetAll(orderBy: order).Select(w => w.Name))
+        InNewSession(s => s.Widgets().GetAll(spec => spec.OrderBy(order)).Select(w => w.Name))
             .Should().Equal("Bravo", "Delta", "Echo", "Alpha", "Charlie");
     }
 
@@ -43,8 +43,8 @@ public abstract class QueryConformanceTests<TStore> : ConformanceTests<TStore>
     {
         SeedRanked();
 
-        InNewSession(s => s.Widgets().GetFirst(orderBy: SortOrder<Widget>.By(w => w.Name)).Name).Should().Be("Alpha");
-        InNewSession(s => s.Widgets().GetFirstOrDefault(w => w.Rank == 1, SortOrder<Widget>.ByDescending(w => w.Name))!.Name)
+        InNewSession(s => s.Widgets().GetFirst(spec => spec.OrderBy(w => w.Name)).Name).Should().Be("Alpha");
+        InNewSession(s => s.Widgets().GetFirstOrDefault(spec => spec.Where(w => w.Rank == 1).OrderByDescending(w => w.Name))!.Name)
             .Should().Be("Charlie");
     }
 
@@ -53,7 +53,7 @@ public abstract class QueryConformanceTests<TStore> : ConformanceTests<TStore>
     {
         SeedRanked();
 
-        var page = InNewSession(s => s.Widgets().GetAllPaged(orderBy: SortOrder<Widget>.By(w => w.Name), pageIndex: 2, pageSize: 2));
+        var page = InNewSession(s => s.Widgets().GetAllPaged(spec => spec.OrderBy(w => w.Name), pageIndex: 2, pageSize: 2));
 
         page.Results.Select(w => w.Name).Should().Equal("Charlie", "Delta");
         page.TotalCount.Should().Be(5);
@@ -68,9 +68,7 @@ public abstract class QueryConformanceTests<TStore> : ConformanceTests<TStore>
         SeedRanked();
 
         var page = await InNewSession(s => s.Widgets().GetAllPagedAsync(
-            w => new WidgetName(w.Name),
-            w => w.Rank < 3,
-            SortOrder<Widget>.By(w => w.Name),
+            spec => spec.Where(w => w.Rank < 3).OrderBy(w => w.Name).Select(w => new WidgetName(w.Name)),
             pageIndex: 1,
             pageSize: 3));
 
@@ -96,11 +94,27 @@ public abstract class QueryConformanceTests<TStore> : ConformanceTests<TStore>
     }
 
     [Fact]
+    public async Task GetAllPaged_WithACondition_PagesTheMatchesById()
+    {
+        var ids = SeedWidgets(
+            new Widget { Name = "Zulu", Rank = 1 }, new Widget { Name = "Alpha", Rank = 2 },
+            new Widget { Name = "Mike", Rank = 1 }, new Widget { Name = "Bravo", Rank = 1 })
+            .Where(w => w.Rank == 1).Select(w => w.Id).Order().ToList();
+
+        var first = InNewSession(s => s.Widgets().GetAllPaged(w => w.Rank == 1, 1, 2));
+        var second = await InNewSession(s => s.Widgets().GetAllPagedAsync(w => w.Rank == 1, pageIndex: 2, pageSize: 2));
+
+        first.Results.Select(w => w.Id).Should().Equal(ids[0], ids[1]);
+        first.TotalCount.Should().Be(3);
+        second.Results.Select(w => w.Id).Should().Equal(ids[2]);
+    }
+
+    [Fact]
     public void GetAllPaged_PastTheLastPage_ReturnsAnEmptyPage()
     {
         SeedRanked();
 
-        var page = InNewSession(s => s.Widgets().GetAllPaged(orderBy: SortOrder<Widget>.By(w => w.Name), pageIndex: 9, pageSize: 2));
+        var page = InNewSession(s => s.Widgets().GetAllPaged(spec => spec.OrderBy(w => w.Name), pageIndex: 9, pageSize: 2));
 
         page.Results.Should().BeEmpty();
         page.TotalCount.Should().Be(5);
@@ -123,7 +137,7 @@ public abstract class QueryConformanceTests<TStore> : ConformanceTests<TStore>
 
         InNewSession(s => s.Widgets().GetById(id, w => w.Rank)).Should().Be(7, "GetById projections may be scalar");
         InNewSession(s => s.Widgets().GetAll(w => new WidgetName(w.Name))).Should().Equal(new WidgetName("Gear"));
-        InNewSession(s => s.Widgets().GetSingle(w => new { w.Name, w.Rank }, w => w.Id == id))
+        InNewSession(s => s.Widgets().GetSingle(spec => spec.Where(w => w.Id == id).Select(w => new { w.Name, w.Rank })))
             .Should().BeEquivalentTo(new { Name = "Gear", Rank = 7 });
         InNewSession(s => s.Widgets().GetByIds([id], w => w.Name)).Should().Equal("Gear");
     }
@@ -136,7 +150,7 @@ public abstract class QueryConformanceTests<TStore> : ConformanceTests<TStore>
 
         (await session.Widgets().CountAsync(w => w.Rank == 1)).Should().Be(2);
         (await session.Widgets().AnyAsync(w => w.Name == "Echo")).Should().BeTrue();
-        (await session.Widgets().GetFirstAsync(orderBy: SortOrder<Widget>.ByDescending(w => w.Name))).Name.Should().Be("Echo");
+        (await session.Widgets().GetFirstAsync(spec => spec.OrderByDescending(w => w.Name))).Name.Should().Be("Echo");
         (await session.Widgets().GetAllAsync(w => w.Rank == 3)).Should().ContainSingle().Which.Name.Should().Be("Bravo");
         (await session.Widgets().GetSingleOrDefaultAsync(w => w.Name == "Nope")).Should().BeNull();
     }
@@ -164,9 +178,9 @@ public abstract class QueryConformanceTests<TStore> : ConformanceTests<TStore>
         var session = OpenSession();
 
         (await session.Widgets().GetSingleAsync(w => w.Name == "Echo")).Name.Should().Be("Echo");
-        (await session.Widgets().GetSingleAsync(w => new WidgetName(w.Name), w => w.Rank == 3)).Should().Be(new WidgetName("Bravo"));
+        (await session.Widgets().GetSingleAsync(spec => spec.Where(w => w.Rank == 3).Select(w => new WidgetName(w.Name)))).Should().Be(new WidgetName("Bravo"));
         (await session.Widgets().GetFirstOrDefaultAsync(w => w.Name == "Nope")).Should().BeNull();
-        (await session.Widgets().GetFirstOrDefaultAsync(orderBy: SortOrder<Widget>.By(w => w.Name)))!.Name.Should().Be("Alpha");
+        (await session.Widgets().GetFirstOrDefaultAsync(spec => spec.OrderBy(w => w.Name)))!.Name.Should().Be("Alpha");
 
         var noMatch = () => session.Widgets().GetSingleAsync(w => w.Name == "Nope");
         var severalMatch = () => session.Widgets().GetSingleOrDefaultAsync(w => w.Rank == 1);
@@ -183,6 +197,6 @@ public abstract class QueryConformanceTests<TStore> : ConformanceTests<TStore>
         InNewSession(s => s.Widgets().GetByIds([], w => w.Name)).Should().BeEmpty();
     }
 
-    /// <summary>A reference-type projection; condition-bearing projections require one.</summary>
+    /// <summary>A reference-type projection, as the selector overloads require.</summary>
     public sealed record WidgetName(string Name);
 }

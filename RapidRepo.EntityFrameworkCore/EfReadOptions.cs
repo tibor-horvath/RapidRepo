@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore.Query;
-using RapidRepo.EntityFrameworkCore.Internal;
 using RapidRepo.Repositories;
 
 namespace RapidRepo.EntityFrameworkCore;
@@ -27,20 +26,6 @@ public sealed class EfReadOptions<TEntity> : ReadOptions
     /// Gets the related data to load, for example <c>q =&gt; q.Include(e =&gt; e.Company)</c>.
     /// </summary>
     public Func<IQueryable<TEntity>, IIncludableQueryable<TEntity, object>>? Include { get; init; }
-
-    /// <summary>
-    /// Gets an ordering applied directly to the query. When set, it replaces the <see cref="SortOrder{TEntity}"/>
-    /// passed to the repository method.
-    /// </summary>
-    /// <remarks>
-    /// Superseded by <see cref="Specification{TEntity}.Order"/>, which providers can inspect and translate, rejecting
-    /// sort keys they cannot translate rather than sorting in memory. A
-    /// specification read that sets both throws <see cref="ArgumentException"/>; the other reads keep giving this
-    /// option precedence. For an ordering a <see cref="SortOrder{TEntity}"/> cannot express, sort the query from
-    /// <see cref="IEfReadOnlyRepository{TEntity, TKey}.Query"/> instead.
-    /// </remarks>
-    [Obsolete(ReadObsoletions.OrderBy, DiagnosticId = ReadObsoletions.DiagnosticId, UrlFormat = ReadObsoletions.UrlFormat)]
-    public Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>>? OrderBy { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether collection includes load through split queries. See

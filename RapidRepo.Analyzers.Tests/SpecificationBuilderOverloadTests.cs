@@ -56,7 +56,7 @@ public class SpecificationBuilderOverloadTests
         var compilation = CSharpCompilation.Create(
             "Sample",
             [CSharpSyntaxTree.ParseText(source)],
-            SpecificationMigrationAnalyzerTests.References,
+            SampleReferences.All,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
                 .WithNullableContextOptions(NullableContextOptions.Enable));
 

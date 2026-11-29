@@ -59,8 +59,7 @@ public static class Paging
     /// <param name="pageIndex">The 1-based page number.</param>
     /// <param name="pageSize">The number of items per page.</param>
     /// <returns>The page.</returns>
-    public static Paged<T> ToPage<T>(int totalCount, IList<T> results, int pageIndex, int pageSize)
-        where T : class =>
+    public static Paged<T> ToPage<T>(int totalCount, IList<T> results, int pageIndex, int pageSize) =>
         new()
         {
             Results = results,

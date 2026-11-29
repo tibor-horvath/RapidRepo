@@ -14,7 +14,7 @@ It gives you the data-layer plumbing most applications rebuild by hand, with con
 - Soft delete (`DeletedAt`, `DeletedBy`) with restore and permanent delete
 - Opt-in optimistic concurrency (`IVersionedEntity`, `ConcurrencyException`)
 - Opt-in row-level multi-tenancy (`ITenantEntity<TTenantKey>`): tenant stamping, filtering, and write guards that check the stored row, plus explicit tenant and host scopes
-- Paged results via `Paged<T>`, declarative sorting with `SortOrder<T>`, projections
+- Specifications for filtering, sorting and projection, paged results via `Paged<T>`
 - Any non-null key type: `int`, `long`, `Guid`, `string`
 - No package dependencies; targets .NET 10 and 11
 
