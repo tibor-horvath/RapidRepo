@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using RapidRepo.Dtos;
 using RapidRepo.Entities;
 using RapidRepo.Repositories;
 using System.Linq.Expressions;
@@ -27,7 +26,10 @@ public class ReadOnlyRepositoryBaseTests
 
     private static readonly Expression<Func<Item, ItemName>> Selector = e => new ItemName(e.Id);
 
-    public sealed class Item : BaseEntity<int>;
+    public sealed class Item : BaseEntity<int>
+    {
+        public int Rank { get; set; }
+    }
 
     public sealed record ItemName(int Id);
 
@@ -127,22 +129,151 @@ public class ReadOnlyRepositoryBaseTests
     }
 
     [Fact]
-    public void PagedReads_ForwardThePage()
+    public void PagedReads_CountTheMatches_ThenReadTheWindowOfThePage()
     {
+        var reads = new (string Count, string Read, Func<RecordingRepository, object> Page)[]
+        {
+            ("Count", "GetAll", repo => repo.GetAllPaged(Condition, 3, 7, Options)),
+            ("CountAsync", "GetAllAsync", repo => repo.GetAllPagedAsync(Condition, 3, 7, Options)),
+            ("Count", "GetAll", repo => repo.GetAllPaged(Selector, 3, 7, Options)),
+            ("CountAsync", "GetAllAsync", repo => repo.GetAllPagedAsync(Selector, 3, 7, Options)),
+            ("Count", "GetAll", repo => repo.GetAllPaged(spec => spec.Where(Condition), 3, 7, Options)),
+            ("CountAsync", "GetAllAsync", repo => repo.GetAllPagedAsync(spec => spec.Where(Condition), 3, 7, Options)),
+            ("Count", "GetAll", repo => repo.GetAllPaged(spec => spec.All().Select(Selector), 3, 7, Options)),
+            ("CountAsync", "GetAllAsync", repo => repo.GetAllPagedAsync(spec => spec.All().Select(Selector), 3, 7, Options)),
+        };
+
+        foreach (var (count, read, page) in reads)
+        {
+            var repo = new RecordingRepository();
+            Await(page(repo));
+
+            repo.Calls.Select(c => c.Method).Should().Equal(count, read);
+            var (counted, windowed) = (repo.Calls[0].Specification!, repo.Calls[1].Specification!);
+            counted.IsWindowed.Should().BeFalse("the total counts every match");
+            windowed.Offset.Should().Be(14);
+            windowed.Limit.Should().Be(7);
+            windowed.Criteria.Should().Be(counted.Criteria);
+            repo.Calls.Should().OnlyContain(c => c.Options == Options);
+        }
+    }
+
+    [Fact]
+    public void SliceReads_ReadOneItemMoreThanThePage_WithoutCounting()
+    {
+        var reads = new (string Read, Func<RecordingRepository, object> Slice)[]
+        {
+            ("GetAll", repo => repo.GetSlice(Specification<Item>.Where(Condition), 3, 7, Options)),
+            ("GetAllAsync", repo => repo.GetSliceAsync(Specification<Item>.Where(Condition), 3, 7, Options)),
+            ("GetAll", repo => repo.GetSlice(spec => spec.All().Select(Selector), 3, 7, Options)),
+            ("GetAllAsync", repo => repo.GetSliceAsync(spec => spec.All().Select(Selector), 3, 7, Options)),
+        };
+
+        foreach (var (method, slice) in reads)
+        {
+            var call = SingleCall(slice);
+
+            call.Method.Should().Be(method);
+            call.Specification!.Offset.Should().Be(14);
+            call.Specification.Limit.Should().Be(8);
+        }
+    }
+
+    [Fact]
+    public void PagedReads_RejectWindowedAndDistinctSpecifications()
+    {
+        var windowed = Specification<Item>.Where(Condition).Take(5);
+        var distinct = new Specification<Item>().Select(e => e.Id).Distinct();
+
+        var reads = new (Type Exception, Func<RecordingRepository, object> Read)[]
+        {
+            (typeof(ArgumentException), repo => repo.GetAllPaged(windowed)),
+            (typeof(ArgumentException), repo => repo.GetAllPagedAsync(windowed)),
+            (typeof(ArgumentException), repo => repo.GetSlice(windowed)),
+            (typeof(ArgumentException), repo => repo.GetSliceAfter(windowed, after: null)),
+            (typeof(NotSupportedException), repo => repo.GetAllPaged(distinct)),
+            (typeof(NotSupportedException), repo => repo.GetSlice(distinct)),
+            (typeof(NotSupportedException), repo => repo.GetSliceAfterAsync(distinct, after: null)),
+        };
+
+        foreach (var (exception, read) in reads)
+        {
+            var repo = new RecordingRepository();
+
+            ((Action)(() => Await(read(repo)))).Should().Throw<Exception>().Which.Should().BeOfType(exception);
+            repo.Calls.Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public void SliceReads_RejectAPageSizeWithNoRoomForTheExtraItem()
+    {
+        var repo = new RecordingRepository();
+
+        ((Action)(() => repo.GetSlice(pageSize: int.MaxValue))).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => repo.GetSliceAfter(specification: null, after: null, pageSize: int.MaxValue)))
+            .Should().Throw<ArgumentOutOfRangeException>();
+        repo.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void KeysetReads_OrderByTheSpecification_ThenById_AndReadOneItemMoreThanThePage()
+    {
+        var call = SingleCall(repo => repo.GetSliceAfter(spec => spec.Where(Condition).OrderByDescending(e => e.Rank), after: null, pageSize: 7));
+
+        call.Method.Should().Be("GetAll");
+        call.Specification!.Criteria.Should().Be(Condition, "the first slice has no cursor to seek past");
+        call.Specification.Order!.Keys.Select(k => (k.Key.ToString(), k.Descending))
+            .Should().Equal(("e => e.Rank", true), ("e => e.Id", false));
+        call.Specification.Limit.Should().Be(8);
+        call.Specification.Offset.Should().BeNull("keyset reads seek instead of skipping");
+    }
+
+    [Fact]
+    public void AggregateBuilderReads_ForwardTheSelector_AndRunTheBuilderOnce()
+    {
+        Expression<Func<Item, int>> rank = e => e.Rank;
+        var built = Specification<Item>.Where(Condition);
+
+        var reads = new (string Method, Func<RecordingRepository, Func<SpecificationBuilder<Item>, Specification<Item>>, object> Read)[]
+        {
+            ("Max", (repo, build) => repo.Max(rank, build, Options)),
+            ("MaxAsync", (repo, build) => repo.MaxAsync(rank, build, Options)),
+            ("Min", (repo, build) => repo.Min(rank, build, Options)),
+            ("MinAsync", (repo, build) => repo.MinAsync(rank, build, Options)),
+        };
+
+        foreach (var (method, read) in reads)
+        {
+            var runs = 0;
+            var call = SingleCall(repo => read(repo, _ => { runs++; return built; }));
+
+            runs.Should().Be(1, method);
+            call.Method.Should().Be(method);
+            call.Specification.Should().BeSameAs(built, method);
+            call.Selector.Should().BeSameAs(rank, method);
+            call.Options.Should().BeSameAs(Options, method);
+        }
+    }
+
+    [Fact]
+    public void AggregateBuilderReads_RejectANullSelector_BeforeRunningTheBuilder()
+    {
+        var runs = 0;
+        Specification<Item> Build(SpecificationBuilder<Item> spec) { runs++; return spec.All(); }
+
         var reads = new Func<RecordingRepository, object>[]
         {
-            repo => repo.GetAllPaged(Condition, 3, 7, Options),
-            repo => repo.GetAllPagedAsync(Condition, 3, 7, Options),
-            repo => repo.GetAllPaged(Selector, 3, 7, Options),
-            repo => repo.GetAllPagedAsync(Selector, 3, 7, Options),
-            repo => repo.GetAllPaged(spec => spec.All(), 3, 7, Options),
-            repo => repo.GetAllPagedAsync(spec => spec.All(), 3, 7, Options),
-            repo => repo.GetAllPaged(spec => spec.All().Select(Selector), 3, 7, Options),
-            repo => repo.GetAllPagedAsync(spec => spec.All().Select(Selector), 3, 7, Options),
+            repo => repo.Max<int>(null!, Build),
+            repo => repo.MaxAsync<int>(null!, Build),
+            repo => repo.Min<int>(null!, Build),
+            repo => repo.MinAsync<int>(null!, Build),
         };
 
         foreach (var read in reads)
-            SingleCall(read).Page.Should().Be((3, 7));
+            ShouldThrowWithoutReading(read, "a null selector");
+
+        runs.Should().Be(0);
     }
 
     [Fact]
@@ -241,8 +372,6 @@ public class ReadOnlyRepositoryBaseTests
         ("GetSingleAsync", repo => repo.GetSingleAsync(condition, Options)),
         ("GetAll", repo => repo.GetAll(condition, Options)),
         ("GetAllAsync", repo => repo.GetAllAsync(condition, Options)),
-        ("GetAllPaged", repo => repo.GetAllPaged(condition, options: Options)),
-        ("GetAllPagedAsync", repo => repo.GetAllPagedAsync(condition, options: Options)),
     ];
 
     private static IEnumerable<(string Method, Func<RecordingRepository, object> Read)> SelectorReads(
@@ -258,8 +387,6 @@ public class ReadOnlyRepositoryBaseTests
         ("GetSingleAsync", repo => repo.GetSingleAsync(selector, Options)),
         ("GetAll", repo => repo.GetAll(selector, Options)),
         ("GetAllAsync", repo => repo.GetAllAsync(selector, Options)),
-        ("GetAllPaged", repo => repo.GetAllPaged(selector, options: Options)),
-        ("GetAllPagedAsync", repo => repo.GetAllPagedAsync(selector, options: Options)),
     ];
 
     /// <summary>
@@ -293,10 +420,6 @@ public class ReadOnlyRepositoryBaseTests
         ("GetAll", (repo, _, project) => repo.GetAll(project, Options)),
         ("GetAllAsync", (repo, build, _) => repo.GetAllAsync(build, Options)),
         ("GetAllAsync", (repo, _, project) => repo.GetAllAsync(project, Options)),
-        ("GetAllPaged", (repo, build, _) => repo.GetAllPaged(build, options: Options)),
-        ("GetAllPaged", (repo, _, project) => repo.GetAllPaged(project, options: Options)),
-        ("GetAllPagedAsync", (repo, build, _) => repo.GetAllPagedAsync(build, options: Options)),
-        ("GetAllPagedAsync", (repo, _, project) => repo.GetAllPagedAsync(project, options: Options)),
     ];
 
     private static Call SingleCall(Func<RecordingRepository, object> read)
@@ -327,7 +450,7 @@ public class ReadOnlyRepositoryBaseTests
         string Method,
         Specification<Item>? Specification,
         ReadOptions? Options,
-        (int Index, int Size)? Page);
+        LambdaExpression? Selector = null);
 
     /// <summary>
     /// Implements only the specification reads, recording each call. Results are default values: the tests check
@@ -346,14 +469,40 @@ public class ReadOnlyRepositoryBaseTests
             CancellationToken cancellationToken = default) =>
             RecordAsync<bool>(specification, options);
 
-        public override int Count(Specification<Item>? specification = null, ReadOptions? options = null) =>
-            Record<int>(specification, options);
+        public override long Count(Specification<Item>? specification = null, ReadOptions? options = null) =>
+            Record<long>(specification, options);
 
-        public override Task<int> CountAsync(
+        public override Task<long> CountAsync(
             Specification<Item>? specification = null,
             ReadOptions? options = null,
             CancellationToken cancellationToken = default) =>
-            RecordAsync<int>(specification, options);
+            RecordAsync<long>(specification, options);
+
+        public override TValue Max<TValue>(
+            Expression<Func<Item, TValue>> selector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null) =>
+            Record<TValue>(specification, options, selector);
+
+        public override Task<TValue> MaxAsync<TValue>(
+            Expression<Func<Item, TValue>> selector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            RecordAsync<TValue>(specification, options, selector);
+
+        public override TValue Min<TValue>(
+            Expression<Func<Item, TValue>> selector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null) =>
+            Record<TValue>(specification, options, selector);
+
+        public override Task<TValue> MinAsync<TValue>(
+            Expression<Func<Item, TValue>> selector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            RecordAsync<TValue>(specification, options, selector);
 
         public override Item? GetFirstOrDefault(Specification<Item>? specification = null, ReadOptions? options = null) =>
             Record<Item?>(specification, options);
@@ -436,70 +585,49 @@ public class ReadOnlyRepositoryBaseTests
             RecordAsync<TResult>(specification, options);
 
         public override IEnumerable<Item> GetAll(Specification<Item>? specification = null, ReadOptions? options = null) =>
-            Record<IEnumerable<Item>>(specification, options);
+            RecordEmpty<Item>(specification, options);
 
         public override IEnumerable<TResult> GetAll<TResult>(
             Specification<Item, TResult> specification,
             ReadOptions? options = null) =>
-            Record<IEnumerable<TResult>>(specification, options);
+            RecordEmpty<TResult>(specification, options);
 
         public override Task<IEnumerable<Item>> GetAllAsync(
             Specification<Item>? specification = null,
             ReadOptions? options = null,
             CancellationToken cancellationToken = default) =>
-            RecordAsync<IEnumerable<Item>>(specification, options);
+            Task.FromResult(RecordEmpty<Item>(specification, options));
 
         public override Task<IEnumerable<TResult>> GetAllAsync<TResult>(
             Specification<Item, TResult> specification,
             ReadOptions? options = null,
             CancellationToken cancellationToken = default) =>
-            RecordAsync<IEnumerable<TResult>>(specification, options);
-
-        public override Paged<Item> GetAllPaged(
-            Specification<Item>? specification = null,
-            int pageIndex = 1,
-            int pageSize = 10,
-            ReadOptions? options = null) =>
-            Record<Paged<Item>>(specification, options, (pageIndex, pageSize));
-
-        public override Paged<TResult> GetAllPaged<TResult>(
-            Specification<Item, TResult> specification,
-            int pageIndex = 1,
-            int pageSize = 10,
-            ReadOptions? options = null) =>
-            Record<Paged<TResult>>(specification, options, (pageIndex, pageSize));
-
-        public override Task<Paged<Item>> GetAllPagedAsync(
-            Specification<Item>? specification = null,
-            int pageIndex = 1,
-            int pageSize = 10,
-            ReadOptions? options = null,
-            CancellationToken cancellationToken = default) =>
-            RecordAsync<Paged<Item>>(specification, options, (pageIndex, pageSize));
-
-        public override Task<Paged<TResult>> GetAllPagedAsync<TResult>(
-            Specification<Item, TResult> specification,
-            int pageIndex = 1,
-            int pageSize = 10,
-            ReadOptions? options = null,
-            CancellationToken cancellationToken = default) =>
-            RecordAsync<Paged<TResult>>(specification, options, (pageIndex, pageSize));
+            Task.FromResult(RecordEmpty<TResult>(specification, options));
 
         private T Record<T>(
             Specification<Item>? specification,
             ReadOptions? options,
-            (int, int)? page = null,
+            LambdaExpression? selector = null,
             [CallerMemberName] string method = "")
         {
-            Calls.Add(new Call(method, specification, options, page));
+            Calls.Add(new Call(method, specification, options, selector));
             return default!;
         }
 
         private Task<T> RecordAsync<T>(
             Specification<Item>? specification,
             ReadOptions? options,
-            (int, int)? page = null,
+            LambdaExpression? selector = null,
             [CallerMemberName] string method = "") =>
-            Task.FromResult(Record<T>(specification, options, page, method));
+            Task.FromResult(Record<T>(specification, options, selector, method));
+
+        private IEnumerable<T> RecordEmpty<T>(
+            Specification<Item>? specification,
+            ReadOptions? options,
+            [CallerMemberName] string method = "")
+        {
+            Record<object>(specification, options, method: method);
+            return [];
+        }
     }
 }

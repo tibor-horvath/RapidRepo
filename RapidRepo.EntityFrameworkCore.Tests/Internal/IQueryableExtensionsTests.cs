@@ -41,31 +41,6 @@ public class IQueryableExtensionsTests : BaseWriteRepositoryTest
     }
 
     [Fact]
-    public void ApplyRead_ShouldApplyOrderBy_WhenOrderByIsNotNull()
-    {
-        // Arrange
-        var testData = new List<Employee>
-            {
-                new() { Id = 1, FirstName = "John", LastName = "Doe" },
-                new() { Id = 2, FirstName = "John", LastName = "Miller" },
-                new() { Id = 3, FirstName = "Peter", LastName = "Parker" }
-            }.AsQueryable();
-
-        var mockSet = new Mock<DbSet<Employee>>();
-        mockSet.As<IQueryable<Employee>>().Setup(m => m.Provider).Returns(testData.Provider);
-        mockSet.As<IQueryable<Employee>>().Setup(m => m.Expression).Returns(testData.Expression);
-        mockSet.As<IQueryable<Employee>>().Setup(m => m.ElementType).Returns(testData.ElementType);
-        mockSet.As<IQueryable<Employee>>().Setup(m => m.GetEnumerator()).Returns(testData.GetEnumerator());
-
-        // Act
-        var result = mockSet.Object.ApplyRead(orderBy: SortOrder<Employee>.By(e => e.LastName));
-
-        // Assert
-        result.Count().Should().Be(3);
-        result.Should().BeInAscendingOrder(e => e.LastName);
-    }
-
-    [Fact]
     public void ApplyRead_ShouldApplyInclude_WhenIncludeIsNotNull()
     {
         // Arrange

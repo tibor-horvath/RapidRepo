@@ -3,6 +3,7 @@ using RapidRepo.Dtos;
 using RapidRepo.Entities;
 using RapidRepo.EntityFrameworkCore.Internal;
 using RapidRepo.Repositories;
+using System.Linq.Expressions;
 
 namespace RapidRepo.EntityFrameworkCore;
 
@@ -23,11 +24,6 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext)
     where TId : notnull
 {
     /// <summary>
-    /// The order paging falls back to without a sort order, so pages are stable.
-    /// </summary>
-    private static readonly SortOrder<TEntity> PageOrder = Paging.DefaultOrder<TEntity, TId>();
-
-    /// <summary>
     /// Gets the <see cref="DbContext"/> the repository reads from and stages changes in.
     /// </summary>
     protected DbContext DbContext { get; } = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
@@ -36,30 +32,60 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext)
     public virtual IQueryable<TEntity> Query(EfReadOptions<TEntity>? options = null) =>
         ReadSpecification(null, options);
 
-    // Specification reads: the one read pipeline. Override these to change how the repository reads; the id,
-    // condition, selector and builder reads inherited from ReadOnlyRepositoryBase forward to them.
+    // Specification reads and aggregates: the one read pipeline. Override these to change how the repository reads;
+    // the id, condition, selector, builder and paged reads inherited from ReadOnlyRepositoryBase are built on them.
 
     /// <inheritdoc />
     public override bool Any(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
-        ReadSpecification(specification, options, ordered: false, allowTracking: false).Any();
+        Aggregated(specification, options).Any();
 
     /// <inheritdoc />
     public override Task<bool> AnyAsync(
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        ReadSpecification(specification, options, ordered: false, allowTracking: false).AnyAsync(cancellationToken);
+        Aggregated(specification, options).AnyAsync(cancellationToken);
 
     /// <inheritdoc />
-    public override int Count(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
-        ReadSpecification(specification, options, ordered: false, allowTracking: false).Count();
+    public override long Count(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
+        Aggregated(SpecificationEvaluator.EnsureCountable(specification), options).LongCount();
 
     /// <inheritdoc />
-    public override Task<int> CountAsync(
+    public override Task<long> CountAsync(
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        ReadSpecification(specification, options, ordered: false, allowTracking: false).CountAsync(cancellationToken);
+        Aggregated(SpecificationEvaluator.EnsureCountable(specification), options).LongCountAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public override TValue Max<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null) =>
+        Aggregated(specification, options, selector).Max()!;
+
+    /// <inheritdoc />
+    public override Task<TValue> MaxAsync<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        Aggregated(specification, options, selector).MaxAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public override TValue Min<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null) =>
+        Aggregated(specification, options, selector).Min()!;
+
+    /// <inheritdoc />
+    public override Task<TValue> MinAsync<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        Aggregated(specification, options, selector).MinAsync(cancellationToken);
 
     /// <inheritdoc />
     public override TEntity? GetFirstOrDefault(
@@ -191,54 +217,14 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext)
         CancellationToken cancellationToken = default) =>
         await Project(specification, options).ToListAsync(cancellationToken);
 
-    /// <inheritdoc />
-    public override Paged<TEntity> GetAllPaged(
-        Specification<TEntity>? specification = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null) =>
-        ToPage(() => ReadSpecification(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
-
-    /// <inheritdoc />
-    public override Paged<TResult> GetAllPaged<TResult>(
-        Specification<TEntity, TResult> specification,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null) =>
-        ToPage(() => Project(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
-
-    /// <inheritdoc />
-    public override Task<Paged<TEntity>> GetAllPagedAsync(
-        Specification<TEntity>? specification = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        ToPageAsync(
-            () => ReadSpecification(specification, options, fallbackOrder: PageOrder),
-            pageIndex,
-            pageSize,
-            cancellationToken);
-
-    /// <inheritdoc />
-    public override Task<Paged<TResult>> GetAllPagedAsync<TResult>(
-        Specification<TEntity, TResult> specification,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        ToPageAsync(
-            () => Project(specification, options, fallbackOrder: PageOrder),
-            pageIndex,
-            pageSize,
-            cancellationToken);
-
     /// <summary>
     /// Builds a queryable for <typeparamref name="TEntity"/> with the standard read pipeline applied: the
-    /// specification's criteria and order, and the options. Use this in custom repository methods to avoid
+    /// specification's criteria, order and window, and the options. Use this in custom repository methods to avoid
     /// duplicating the option handling.
     /// </summary>
-    /// <param name="specification">The criteria and order, or <see langword="null"/> for every entity, unordered.</param>
+    /// <param name="specification">
+    /// The criteria, order and window, or <see langword="null"/> for every entity, unordered.
+    /// </param>
     /// <param name="options">
     /// The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>. Pass
     /// <see cref="EfReadOptions{TEntity}"/> for includes, tracking and split queries.
@@ -249,25 +235,20 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext)
 
 
     /// <summary>
-    /// Builds the query of a specification read.
+    /// Builds the query of a specification read: the options, then the specification's criteria, order and window.
     /// </summary>
     /// <param name="specification">The specification, or <see langword="null"/> for every entity.</param>
     /// <param name="options">The read options.</param>
-    /// <param name="ordered">Whether the read depends on the order; counts, existence checks and single reads do not.</param>
+    /// <param name="ordered">
+    /// Whether the read depends on the order; see <see cref="SpecificationEvaluator.Apply{TEntity, TKey}"/>.
+    /// </param>
     /// <param name="allowTracking"><see langword="false"/> for projections and aggregates.</param>
-    /// <param name="fallbackOrder">The order to use when the specification gives none.</param>
     private IQueryable<TEntity> ReadSpecification(
         Specification<TEntity>? specification,
         ReadOptions? options,
         bool ordered = true,
-        bool allowTracking = true,
-        SortOrder<TEntity>? fallbackOrder = null)
-    {
-        var order = ordered ? specification?.Order ?? fallbackOrder : null;
-
-        return DbContext.Set<TEntity>()
-            .ApplyRead(specification?.Criteria, order, options, allowTracking, DbContext);
-    }
+        bool allowTracking = true) =>
+        SpecificationEvaluator.Apply<TEntity, TId>(Read(options, allowTracking), specification, ordered);
 
     /// <summary>
     /// Builds the no-tracking, projected query of a specification read.
@@ -275,45 +256,31 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext)
     private IQueryable<TResult> Project<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options,
-        bool ordered = true,
-        SortOrder<TEntity>? fallbackOrder = null)
-    {
-        ArgumentNullException.ThrowIfNull(specification);
+        bool ordered = true) =>
+        SpecificationEvaluator.Project<TEntity, TId, TResult>(Read(options, allowTracking: false), specification, ordered);
 
-        return ReadSpecification(specification, options, ordered, allowTracking: false, fallbackOrder)
-            .Select(specification.Selector);
+    /// <summary>
+    /// Builds the no-tracking query of an aggregate, which only uses the order to place a window.
+    /// </summary>
+    private IQueryable<TEntity> Aggregated(Specification<TEntity>? specification, ReadOptions? options) =>
+        ReadSpecification(specification, options, ordered: false, allowTracking: false);
+
+    /// <summary>
+    /// Builds the no-tracking query of the values an aggregate such as <c>Max</c> compares.
+    /// </summary>
+    private IQueryable<TValue> Aggregated<TValue>(
+        Specification<TEntity>? specification,
+        ReadOptions? options,
+        Expression<Func<TEntity, TValue>> selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+
+        return Aggregated(specification, options).Select(selector);
     }
 
     /// <summary>
-    /// Reads one page of an ordered query, with the number of rows across all pages. The page is validated before
-    /// <paramref name="buildQuery"/> runs, so an invalid page fails the same way whatever the query would check.
+    /// The entity set with the read options applied: filters, tracking and includes.
     /// </summary>
-    private static Paged<T> ToPage<T>(Func<IQueryable<T>> buildQuery, int pageIndex, int pageSize)
-    {
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = buildQuery();
-
-        return Paging.ToPage(query.LongCount(), Page(query, pageIndex, pageSize).ToList(), pageIndex, pageSize);
-    }
-
-    /// <inheritdoc cref="ToPage{T}"/>
-    /// <remarks>Every failure, including one while building the query, is reported through the task.</remarks>
-    private static async Task<Paged<T>> ToPageAsync<T>(
-        Func<IQueryable<T>> buildQuery,
-        int pageIndex,
-        int pageSize,
-        CancellationToken cancellationToken)
-    {
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = buildQuery();
-        var totalCount = await query.LongCountAsync(cancellationToken);
-        var results = await Page(query, pageIndex, pageSize).ToListAsync(cancellationToken);
-
-        return Paging.ToPage(totalCount, results, pageIndex, pageSize);
-    }
-
-    private static IQueryable<T> Page<T>(IQueryable<T> query, int pageIndex, int pageSize) =>
-        query.Skip(Paging.Offset(pageIndex, pageSize)).Take(pageSize);
+    private IQueryable<TEntity> Read(ReadOptions? options, bool allowTracking) =>
+        DbContext.Set<TEntity>().ApplyRead(options: options, allowTracking: allowTracking, context: DbContext);
 }

@@ -8,7 +8,7 @@ The contracts below are provider-neutral. EF Core specifics, such as includes, t
 
 Every read has an async variant (`GetByIdAsync`, `GetAllAsync`, …) that also takes a `CancellationToken`.
 
-`Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged` each come in these forms:
+`Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged` each come in these forms (`Max`, `Min`, `GetSlice` and `GetSliceAfter` take only a specification or a builder lambda):
 
 | First argument | Example | Use it for |
 |---|---|---|
@@ -76,7 +76,7 @@ Paged<ProductSummary> summaries = await unitOfWork.Products.GetAllPagedAsync(
 Paged<Product> activeById = await unitOfWork.Products.GetAllPagedAsync(p => p.IsActive, pageIndex: 2, pageSize: 20);
 ```
 
-**Without a sort order, paging orders by `Id`**, so every provider returns the same, stable pages.
+**Without a sort order, paging orders by `Id`**, so every provider returns the same, stable pages. A windowed specification throws `ArgumentException` (paging sets the window), and a distinct one `NotSupportedException`.
 
 | `Paged<T>` property | Description |
 |---|---|
@@ -96,6 +96,18 @@ Paged<ProductDto> mapped = Paging.ToPage(page.TotalCount, dtos, page.Page, page.
 ```
 
 `pageIndex` and `pageSize` must be at least 1; lower values throw `ArgumentOutOfRangeException`.
+
+### GetSlice / GetSliceAfter
+
+Return a `Slice<T>`: one page without a total count. `GetSlice(spec, pageIndex, pageSize)` pages by offset; `GetSliceAfter(spec, after, pageSize)` pages by key, after the `KeysetCursor` of the previous slice (`null` for the first). See [Pages without a count](querying.md#pages-without-a-count) and [Keyset paging](querying.md#keyset-paging).
+
+| `Slice<T>` property | Description |
+|---|---|
+| `Results` | Items in the slice |
+| `HasNext` | Whether more items follow |
+| `Next` | The cursor of the next keyset slice, or `null` when none follows or the slice was read by page number |
+
+`pageSize` must be at least 1 and less than `int.MaxValue`, because a slice reads one item more than the page.
 
 ### GetFirst / GetFirstOrDefault
 
@@ -117,16 +129,19 @@ Product single = await unitOfWork.Products.GetSingleAsync(p => p.Sku == "ABC-123
 Product? singleOrNull = await unitOfWork.Products.GetSingleOrDefaultAsync(p => p.Sku == "ABC-123");
 ```
 
-### ExistsById / Any / Count
+### ExistsById / Any / Count / Max / Min
 
-A specification's order is not used.
+A specification's order is used only to place its window. `Count` returns a `long`.
 
 ```csharp
 bool exists = await unitOfWork.Products.ExistsByIdAsync(id);
 bool any = await unitOfWork.Products.AnyAsync(p => p.Sku == "ABC-123");
 bool anyAtAll = await unitOfWork.Products.AnyAsync();
-int count = await unitOfWork.Products.CountAsync(p => p.IsActive);
+long count = await unitOfWork.Products.CountAsync(p => p.IsActive);
+decimal? cheapest = await unitOfWork.Products.MinAsync(p => (decimal?)p.Price, spec => spec.Where(p => p.IsActive));
 ```
+
+`Max` and `Min` follow LINQ on an empty set: a non-nullable value throws `InvalidOperationException`, a nullable one returns `null`. `Count` throws `NotSupportedException` for a distinct specification.
 
 ---
 

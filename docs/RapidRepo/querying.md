@@ -6,7 +6,7 @@ Specifications, filtering, sorting, projection, paging and bulk writes. These pa
 
 ## Specifications
 
-A `Specification<TEntity>` describes *what* to read: which entities (its criteria) and in which order. Every query that returns, counts or checks a set of entities takes one: `Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged`, each with an async version.
+A `Specification<TEntity>` describes *what* to read: which entities (its criteria), in which order, and optionally a window of them (`Skip`/`Take`). Every query that returns, counts, aggregates or checks a set of entities takes one: `Any`, `Count`, `Max`, `Min`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll`, `GetAllPaged`, `GetSlice` and `GetSliceAfter`, each with an async version.
 
 ```csharp
 var expensive = Specification<Product>
@@ -68,6 +68,51 @@ The combined specification keeps the left operand's order, or takes the right on
 
 ---
 
+### Reading the first N entities: `Take` and `Skip`
+
+`Take` and `Skip` set a window on a specification, so a top-N read doesn't need paging or its `COUNT`:
+
+```csharp
+var latest = await unitOfWork.Orders.GetAllAsync(spec => spec.OrderByDescending(o => o.CreatedAt).Take(5));
+var nextFive = await unitOfWork.Orders.GetAllAsync(spec => spec.OrderByDescending(o => o.CreatedAt).Skip(5).Take(5));
+```
+
+- They compose like LINQ's: `Take(10).Take(5)` reads 5 entities, and `Take(10).Skip(2)` reads the 3rd to the 10th.
+- **A window without an order reads by ascending `Id`**, so every provider returns the same entities.
+- The window applies first in every read: `Count(spec => spec.Take(10))` is at most 10, and `GetSingle` checks uniqueness inside the window.
+- Set the criteria and order first, and call `Skip` and `Take` last. A windowed specification's criteria and order can't change: `And`, `Or`, `!`, `OrderBy` and `ThenBy` throw `InvalidOperationException`, because they would apply to entities the window has already chosen.
+- Paged reads set their own window, so `GetAllPaged`, `GetSlice` and `GetSliceAfter` throw `ArgumentException` for a windowed specification.
+
+### Distinct values
+
+`Distinct` on a projecting specification reads each projected value once, like SQL `SELECT DISTINCT`:
+
+```csharp
+var departmentIds = await unitOfWork.Employees.GetAllAsync(
+    spec => spec.Where(e => e.IsActive).Select(e => e.DepartmentId).Distinct());
+```
+
+SQL `DISTINCT` can't order by columns outside the projection, so a distinct specification has no order or window (`NotSupportedException`), and the paged reads reject it. `Count` counts entities, not values, so it throws for a distinct specification too: read the values and count them.
+
+---
+
+## Counting and aggregates
+
+`Count` returns a `long`, so counts of large tables can't overflow. `Max` and `Min` compare one value across the matching entities in the store:
+
+```csharp
+long active = await unitOfWork.Products.CountAsync(p => p.IsActive);
+decimal top = await unitOfWork.Products.MaxAsync(p => p.Price, spec => spec.Where(p => p.CategoryId == id));
+DateTime? lastOrder = await unitOfWork.Orders.MaxAsync(o => (DateTime?)o.CreatedAt, spec => spec.Where(o => o.CustomerId == customerId));
+```
+
+- The selector comes first, then an optional specification or a builder lambda.
+- As in LINQ, an empty set throws `InvalidOperationException` for a non-nullable value. Select a nullable one, such as `(DateTime?)o.CreatedAt`, to get `null` instead.
+- The specification's window applies; its order and projection are not used.
+- `Sum` and `Average` are not part of the contract yet.
+
+---
+
 ## Projecting to a DTO
 
 `Select` turns a specification into a `Specification<TEntity, TResult>` that projects each entity. Where the provider can translate the selector, it runs in the store and only the selected columns are loaded; otherwise the provider loads the matching entities and applies the selector in memory:
@@ -122,7 +167,7 @@ Console.WriteLine($"Page {page.Page} of {page.TotalPages} ({page.TotalCount} tot
 
 **Without an order, paging orders by `Id`.** The order is therefore deterministic and the same on every provider, which also satisfies databases that require an `ORDER BY` for offset paging.
 
-Each page is a separate offset query, so a deterministic order keeps pages consistent only while the data does not change. A row inserted or deleted between two page requests shifts the offsets, and the next page then repeats or skips rows. When a caller must walk every row exactly once while others write, page by key instead (keyset paging: `Specification<Product>.Where(p => p.Id > lastId).OrderBy(p => p.Id)`), or read from a snapshot.
+Each page is a separate offset query, so a deterministic order keeps pages consistent only while the data does not change. A row inserted or deleted between two page requests shifts the offsets, and the next page then repeats or skips rows. When a caller must walk every row exactly once while others write, use [keyset paging](#keyset-paging), or read from a snapshot.
 
 Pass a projecting specification to project each page item:
 
@@ -135,7 +180,38 @@ Paged<ProductSummary> page = await unitOfWork.Products.GetAllPagedAsync(
     pageSize: 25);
 ```
 
-> **Two queries:** paging counts the matching rows, then fetches the page. If you already know the total, for example from a cache, write a custom repository method that skips the count and builds the page with `Paging.ToPage`.
+> **Two queries:** paging counts the matching rows, then fetches the page. When the total isn't needed, as with infinite scroll or "next page" links, read a [slice](#pages-without-a-count) instead.
+
+### Pages without a count
+
+`GetSlice` reads a page without counting: it reads one entity more than the page size to tell whether another page follows. It takes the same arguments and ordering rules as `GetAllPaged`, and returns a `Slice<T>`:
+
+```csharp
+Slice<Product> slice = await unitOfWork.Products.GetSliceAsync(
+    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name),
+    pageIndex: 3,
+    pageSize: 25);
+
+if (slice.HasNext) { /* show a "next" link */ }
+```
+
+### Keyset paging
+
+Offset paging gets slower the further you page, and skips or repeats rows when rows are written between requests. `GetSliceAfter` pages by the sort keys of the last row instead: each slice carries a cursor, `Next`, that the following read seeks past.
+
+```csharp
+var first = await unitOfWork.Orders.GetSliceAfterAsync(spec => spec.OrderByDescending(o => o.CreatedAt), after: null, pageSize: 50);
+var second = await unitOfWork.Orders.GetSliceAfterAsync(spec => spec.OrderByDescending(o => o.CreatedAt), first.Next, pageSize: 50);
+```
+
+- The read orders by the specification's order with `Id` appended as the final tie-breaker, so rows with equal sort keys still have one order. Without an order, it pages by `Id`.
+- It filters with `(k1 > v1) OR (k1 = v1 AND k2 > v2) ...`, with `<` for descending keys, which every database can serve from an index on the sort keys.
+- Sort keys must be non-nullable properties or fields of the entity, because databases sort `NULL` differently. Others throw `NotSupportedException`.
+- A cursor belongs to its order: passing it to a read with another order throws `ArgumentException`.
+- Projections work too; the read fetches the sort keys alongside the projected values.
+- Keyset paging reads forward only.
+
+To send a cursor to a client, serialize its `Values` and `Order`, and restore each value with its key's type when you rebuild it with `new KeysetCursor(values, order)`.
 
 ---
 
