@@ -25,6 +25,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RapidRepo.Analyzers", "Rapi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RapidRepo.Analyzers.Tests", "RapidRepo.Analyzers.Tests\RapidRepo.Analyzers.Tests.csproj", "{FC0F24F4-1144-491D-875F-4C29786C0535}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RapidRepo.Analyzers.CodeFixes", "RapidRepo.Analyzers.CodeFixes\RapidRepo.Analyzers.CodeFixes.csproj", "{E26FFF04-A57C-4A61-9B65-39F27A1964FE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -167,6 +169,18 @@ Global
 		{FC0F24F4-1144-491D-875F-4C29786C0535}.Release|x64.Build.0 = Release|Any CPU
 		{FC0F24F4-1144-491D-875F-4C29786C0535}.Release|x86.ActiveCfg = Release|Any CPU
 		{FC0F24F4-1144-491D-875F-4C29786C0535}.Release|x86.Build.0 = Release|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Debug|x64.Build.0 = Debug|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Debug|x86.Build.0 = Debug|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Release|x64.ActiveCfg = Release|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Release|x64.Build.0 = Release|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Release|x86.ActiveCfg = Release|Any CPU
+		{E26FFF04-A57C-4A61-9B65-39F27A1964FE}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

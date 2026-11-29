@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Code fixes for the analyzers in RapidRepo.Analyzers, shipped next to them inside the RapidRepo package
+       (analyzers/dotnet/cs). A separate assembly, because code fixes need the Workspaces layer, which analyzer
+       assemblies must not reference (RS1038). Not packed on its own. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- The same Roslyn pin as RapidRepo.Analyzers, so the minimum SDK doesn't go up. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.13.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RapidRepo.Analyzers\RapidRepo.Analyzers.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RapidRepo.Analyzers.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -18,6 +18,7 @@
     <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
     <!-- Pinned to match RapidRepo.Analyzers: tests must exercise the minimum supported Roslyn. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.13.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.13.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <!-- mtp-off: run through VSTest (xunit.runner.visualstudio + coverlet.collector + coverlet.runsettings), which
          CI uses; the default xunit.v3 package switches dotnet test to Microsoft.Testing.Platform. -->
@@ -32,6 +33,7 @@
     <!-- The samples compile against the real contract and the EF Core provider. -->
     <ProjectReference Include="..\RapidRepo.EntityFrameworkCore\RapidRepo.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\RapidRepo.Analyzers\RapidRepo.Analyzers.csproj" />
+    <ProjectReference Include="..\RapidRepo.Analyzers.CodeFixes\RapidRepo.Analyzers.CodeFixes.csproj" />
   </ItemGroup>
 
   <ItemGroup>

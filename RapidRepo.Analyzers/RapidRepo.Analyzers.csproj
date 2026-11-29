@@ -20,6 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The code fixes ship in the same package and reuse the overload matching. -->
+    <InternalsVisibleTo Include="RapidRepo.Analyzers.CodeFixes" />
     <InternalsVisibleTo Include="RapidRepo.Analyzers.Tests" />
   </ItemGroup>
 
