@@ -103,6 +103,26 @@ public class SpecificationBuilderReadTests : BaseReadOnlyRepositoryTest
     }
 
     [Fact]
+    public async Task ABuilderThatReturnsNull_Throws_RatherThanReadingEveryEntity()
+    {
+        IReadOnlyRepository<Employee, int> repository = _sut;
+
+        Action[] reads =
+        [
+            () => _sut.GetAll((SpecificationBuilder<Employee> _) => null!),
+            () => _sut.GetFirst<string>((SpecificationBuilder<Employee> _) => null!),
+            () => repository.Count((SpecificationBuilder<Employee> _) => null!),
+            () => _sut.GetAllPaged((SpecificationBuilder<Employee> _) => null!),
+        ];
+        foreach (var read in reads)
+            read.Should().Throw<ArgumentNullException>().WithParameterName("build").WithMessage("*spec.All()*");
+
+        await _sut.Invoking(r => r.GetAllAsync((SpecificationBuilder<Employee> _) => null!))
+            .Should().ThrowAsync<ArgumentNullException>();
+        _sut.GetAll(spec => spec.All()).Should().BeEmpty("spec.All() is the way to read every entity");
+    }
+
+    [Fact]
     public void BuilderReads_ReachAnOverriddenSpecificationOverload()
     {
         var repository = new CountingRepository(_dbContext);

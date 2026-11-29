@@ -313,6 +313,39 @@ public sealed class TenancyTests : IDisposable
     }
 
     [Fact]
+    public async Task PagedReads_ValidateThePage_BeforeTheTenant()
+    {
+        _tenant.Current = Guid.Empty;
+        using var context = NewContext();
+        var repository = new EfRepository<Order, int>(context);
+
+        Action[] reads =
+        [
+            () => repository.GetAllPaged(pageIndex: 0),
+            () => repository.GetAllPaged(spec => spec.All().Select(o => o.Title), pageSize: 0),
+            () => repository.GetAllPaged(o => o.Title != null, pageIndex: 0),
+        ];
+        foreach (var read in reads)
+            read.Should().Throw<ArgumentOutOfRangeException>();
+
+        await repository.Invoking(r => r.GetAllPagedAsync(pageIndex: 0)).Should().ThrowAsync<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public async Task PagedAsyncReads_ReportATenantViolation_ThroughTheTask()
+    {
+        _tenant.Current = Guid.Empty;
+        using var context = NewContext();
+        var repository = new EfRepository<Order, int>(context);
+
+        var page = repository.GetAllPagedAsync();
+        var projected = repository.GetAllPagedAsync(spec => spec.All().Select(o => o.Title));
+
+        await page.Invoking(t => t).Should().ThrowAsync<TenantViolationException>();
+        await projected.Invoking(t => t).Should().ThrowAsync<TenantViolationException>();
+    }
+
+    [Fact]
     public void SpecificationRead_WithIgnoreAllQueryFilters_Throws_OutsideAHostScope()
     {
         Seed(TenantA, new Order());

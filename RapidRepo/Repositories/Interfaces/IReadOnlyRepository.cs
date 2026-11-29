@@ -189,7 +189,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>True if any entity matches, otherwise false.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     bool Any(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null);
 
     /// <summary>
@@ -229,7 +231,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>True if any entity matches, otherwise false.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     Task<bool> AnyAsync(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
         ReadOptions? options = null,
@@ -262,7 +266,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The number of matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     int Count(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null);
 
     /// <summary>
@@ -301,7 +307,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The number of matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     Task<int> CountAsync(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
         ReadOptions? options = null,
@@ -354,7 +362,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The first matching entity, or null.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     TEntity? GetFirstOrDefault(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
         ReadOptions? options = null);
@@ -370,7 +380,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the first matching entity, or the default value.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     TResult? GetFirstOrDefault<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         ReadOptions? options = null);
@@ -439,7 +451,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The first matching entity, or null.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     Task<TEntity?> GetFirstOrDefaultAsync(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
         ReadOptions? options = null,
@@ -457,7 +471,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The projection of the first matching entity, or the default value.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     Task<TResult?> GetFirstOrDefaultAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         ReadOptions? options = null,
@@ -513,7 +529,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The first matching entity.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
     TEntity GetFirst(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null);
 
@@ -527,7 +545,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the first matching entity.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
     TResult GetFirst<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
@@ -600,7 +620,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The first matching entity.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
     Task<TEntity> GetFirstAsync(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
@@ -618,7 +640,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The projection of the first matching entity.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
     Task<TResult> GetFirstAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
@@ -677,7 +701,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity, or null.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
     TEntity? GetSingleOrDefault(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
@@ -693,7 +719,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity, or the default value.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
     TResult? GetSingleOrDefault<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
@@ -769,7 +797,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The only matching entity, or null.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
     Task<TEntity?> GetSingleOrDefaultAsync(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
@@ -788,7 +818,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The projection of the only matching entity, or the default value.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
     Task<TResult?> GetSingleOrDefaultAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
@@ -847,7 +879,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
     TEntity GetSingle(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null);
 
@@ -861,7 +895,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
     TResult GetSingle<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
@@ -936,7 +972,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The only matching entity.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
     Task<TEntity> GetSingleAsync(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
@@ -954,7 +992,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The projection of the only matching entity.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
     Task<TResult> GetSingleAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
@@ -1007,7 +1047,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     IEnumerable<TEntity> GetAll(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
         ReadOptions? options = null);
@@ -1022,7 +1064,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projections of the matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     IEnumerable<TResult> GetAll<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         ReadOptions? options = null);
@@ -1090,7 +1134,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     Task<IEnumerable<TEntity>> GetAllAsync(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
         ReadOptions? options = null,
@@ -1107,7 +1153,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The projections of the matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     Task<IEnumerable<TResult>> GetAllAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         ReadOptions? options = null,
@@ -1198,7 +1246,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="pageSize">The number of entities per page.</param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The page, with the total number of matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
     /// </exception>
@@ -1221,7 +1271,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="pageSize">The number of entities per page.</param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The page, with the total number of matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
     /// </exception>
@@ -1327,7 +1379,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The page, with the total number of matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
     /// </exception>
@@ -1352,7 +1406,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The page, with the total number of matching entities.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="build"/> is null, or returns null.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
     /// </exception>

@@ -311,7 +311,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         int pageIndex = 1,
         int pageSize = 10,
         ReadOptions? options = null) =>
-        ToPage(ReadSpecification(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
+        ToPage(() => ReadSpecification(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
 
     /// <inheritdoc />
     public virtual Paged<TResult> GetAllPaged<TResult>(
@@ -319,7 +319,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         int pageIndex = 1,
         int pageSize = 10,
         ReadOptions? options = null) =>
-        ToPage(Project(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
+        ToPage(() => Project(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
 
     /// <inheritdoc />
     public virtual Task<Paged<TEntity>> GetAllPagedAsync(
@@ -329,7 +329,7 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
         ToPageAsync(
-            ReadSpecification(specification, options, fallbackOrder: PageOrder),
+            () => ReadSpecification(specification, options, fallbackOrder: PageOrder),
             pageIndex,
             pageSize,
             cancellationToken);
@@ -341,7 +341,11 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         int pageSize = 10,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        ToPageAsync(Project(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize, cancellationToken);
+        ToPageAsync(
+            () => Project(specification, options, fallbackOrder: PageOrder),
+            pageIndex,
+            pageSize,
+            cancellationToken);
 
     // Condition and selector reads: shorthands for a specification with only criteria, or only a projection.
 
@@ -538,14 +542,14 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         GetAllPagedAsync(Matching(condition), pageIndex, pageSize, options, cancellationToken);
 
     /// <inheritdoc />
-    public virtual Task<Paged<TResult>> GetAllPagedAsync<TResult>(
+    public virtual async Task<Paged<TResult>> GetAllPagedAsync<TResult>(
         Expression<Func<TEntity, TResult>> selector,
         int pageIndex = 1,
         int pageSize = 10,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default)
         where TResult : class =>
-        GetAllPagedAsync(Projecting(selector), pageIndex, pageSize, options, cancellationToken);
+        await GetAllPagedAsync(Projecting(selector), pageIndex, pageSize, options, cancellationToken);
 
     // Builder reads. They are not virtual: they forward to the specification reads, which subclasses override.
 
@@ -815,12 +819,16 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     /// <summary>
     /// Runs the lambda of a builder read once, against a fresh <see cref="SpecificationBuilder{TEntity}"/>.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="build"/> is null, or returns null.</exception>
     private static TSpecification Build<TSpecification>(Func<SpecificationBuilder<TEntity>, TSpecification> build)
         where TSpecification : Specification<TEntity>
     {
         ArgumentNullException.ThrowIfNull(build);
 
-        return build(default);
+        // A null result would otherwise read as "no specification", that is every entity.
+        return build(default) ?? throw new ArgumentNullException(
+            nameof(build),
+            "The specification builder returned null. Return spec.All() to read every entity.");
     }
 
     private static Expression<Func<TEntity, bool>> ById(TId id) => e => id.Equals(e.Id);
@@ -828,24 +836,29 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
     private static Expression<Func<TEntity, bool>> ByIds(ICollection<TId> ids) => e => ids.Contains(e.Id);
 
     /// <summary>
-    /// Reads one page of an ordered query, with the number of rows across all pages.
+    /// Reads one page of an ordered query, with the number of rows across all pages. The page is validated before
+    /// <paramref name="buildQuery"/> runs, so an invalid page fails the same way whatever the query would check.
     /// </summary>
-    private static Paged<T> ToPage<T>(IQueryable<T> query, int pageIndex, int pageSize)
+    private static Paged<T> ToPage<T>(Func<IQueryable<T>> buildQuery, int pageIndex, int pageSize)
     {
         Paging.EnsureValid(pageIndex, pageSize);
+
+        var query = buildQuery();
 
         return Paging.ToPage(query.Count(), Page(query, pageIndex, pageSize).ToList(), pageIndex, pageSize);
     }
 
     /// <inheritdoc cref="ToPage{T}"/>
+    /// <remarks>Every failure, including one while building the query, is reported through the task.</remarks>
     private static async Task<Paged<T>> ToPageAsync<T>(
-        IQueryable<T> query,
+        Func<IQueryable<T>> buildQuery,
         int pageIndex,
         int pageSize,
         CancellationToken cancellationToken)
     {
         Paging.EnsureValid(pageIndex, pageSize);
 
+        var query = buildQuery();
         var totalCount = await query.CountAsync(cancellationToken);
         var results = await Page(query, pageIndex, pageSize).ToListAsync(cancellationToken);
 

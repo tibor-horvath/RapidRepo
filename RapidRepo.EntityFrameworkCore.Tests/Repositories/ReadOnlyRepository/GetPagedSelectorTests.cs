@@ -84,6 +84,8 @@ public class GetPagedSelectorTests : BaseReadOnlyRepositoryTest
     public void GetAllPaged_WithSelector_ShouldThrowArgumentNullException_WhenSelectorIsNull()
     {
         Action act = () => _sut.GetAllPaged<EmployeeSummary>(selector: null!);
+        var asyncRead = _sut.GetAllPagedAsync<EmployeeSummary>(selector: null!);
+        asyncRead.IsFaulted.Should().BeTrue("the async read reports a null selector through its task");
 
         act.Should().Throw<ArgumentNullException>();
     }

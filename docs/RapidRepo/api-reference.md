@@ -90,7 +90,7 @@ Paged<Product> activeById = await unitOfWork.Products.GetAllPagedAsync(p => p.Is
 
 ### GetFirst / GetFirstOrDefault
 
-`GetFirst` throws `InvalidOperationException` when nothing matches; `GetFirstOrDefault` returns `null`. Order the specification to decide which entity is first.
+`GetFirst` throws `InvalidOperationException` when nothing matches; `GetFirstOrDefault` returns `null`, or `default(TResult)` for a scalar projection, such as `0` for an `int`. Order the specification to decide which entity is first.
 
 ```csharp
 Product cheapest = await unitOfWork.Products.GetFirstAsync(
@@ -101,7 +101,7 @@ Product? firstOrNull = await unitOfWork.Products.GetFirstOrDefaultAsync(p => p.P
 
 ### GetSingle / GetSingleOrDefault
 
-`GetSingle` throws when nothing, or more than one entity, matches. `GetSingleOrDefault` returns `null` when nothing matches and throws when more than one does. A specification's order is not used.
+`GetSingle` throws when nothing, or more than one entity, matches. `GetSingleOrDefault` returns `null` when nothing matches, or `default(TResult)` for a scalar projection, and throws when more than one entity does. A specification's order is not used.
 
 ```csharp
 Product single = await unitOfWork.Products.GetSingleAsync(p => p.Sku == "ABC-123");
@@ -126,7 +126,7 @@ int count = await unitOfWork.Products.CountAsync(p => p.IsActive);
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `specification` | `Specification<TEntity>?` | `null` (every entity) | Criteria and order; `Specification<TEntity, TResult>` adds a projection and is required |
-| `build` | `Func<SpecificationBuilder<TEntity>, Specification<TEntity>>` | — | Builds the specification; the repository supplies the entity type |
+| `build` | `Func<SpecificationBuilder<TEntity>, Specification<TEntity>>` | — | Builds the specification; the repository supplies the entity type. It must not return `null`; return `spec.All()` for every entity |
 | `condition` | `Expression<Func<TEntity, bool>>?` | — | Filter predicate; `null` matches every entity, except on `Any`, where it is required |
 | `selector` | `Expression<Func<TEntity, TResult>>` | — | Projection, on the selector overloads |
 | `options` | `ReadOptions?` | `null` (`ReadOptions.Default`) | Read options; providers accept their own subclass |
