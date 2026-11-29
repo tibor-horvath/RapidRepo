@@ -42,8 +42,7 @@ EF Core specific reads go through `EfReadOptions<TEntity>`:
 
 ```csharp
 var products = await repo.GetAllAsync(
-    p => p.IsActive,
-    SortOrder<Product>.By(p => p.Name),
+    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name),
     new EfReadOptions<Product> { Include = q => q.Include(p => p.Category), Track = false });
 ```
 

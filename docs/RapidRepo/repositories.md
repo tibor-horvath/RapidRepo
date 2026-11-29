@@ -107,6 +107,8 @@ public sealed class ProductsInCategory(long categoryId) : Specification<Product>
 var products = await unitOfWork.Products.GetAllAsync(new ProductsInCategory(categoryId));
 ```
 
+A one-off query doesn't need a class either: `GetAllAsync(spec => spec.Where(p => p.CategoryId == categoryId).OrderBy(p => p.Name))` builds the specification inline, with the entity type taken from the repository.
+
 When a method reads better, call the inherited query methods from your repository implementation to keep custom logic inside the data layer:
 
 ```csharp

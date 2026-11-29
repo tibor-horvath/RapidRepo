@@ -178,6 +178,61 @@ public abstract class SpecificationConformanceTests<TStore> : ConformanceTests<T
     }
 
     [Fact]
+    public void BuilderReads_InferTheEntityType_AndTranslateInTheStore()
+    {
+        SeedRanked();
+
+        InNewSession(s => s.Widgets().Any(spec => spec.Where(w => w.Rank == 3))).Should().BeTrue();
+        InNewSession(s => s.Widgets().Count(spec => spec.Where(w => w.Rank < 3))).Should().Be(4);
+        InNewSession(s => s.Widgets().GetFirst(spec => spec.OrderByDescending(w => w.Name)).Name).Should().Be("Echo");
+        InNewSession(s => s.Widgets().GetFirstOrDefault(spec => spec.Where(w => w.Rank == 9))).Should().BeNull();
+        InNewSession(s => s.Widgets().GetSingle(spec => spec.Where(w => w.Rank == 3).Select(w => new WidgetName(w.Name))))
+            .Should().Be(new WidgetName("Bravo"));
+        InNewSession(s => s.Widgets().GetSingleOrDefault(spec => spec.Where(w => w.Rank == 9))).Should().BeNull();
+        InNewSession(s => s.Widgets().GetAll(spec => spec.Where(w => w.Rank < 3).OrderBy(w => w.Name)).Select(w => w.Name))
+            .Should().Equal("Alpha", "Charlie", "Delta", "Echo");
+        InNewSession(s => s.Widgets().GetAll(spec => spec.OrderBy(w => w.Name).Select(w => new WidgetName(w.Name))))
+            .Should().HaveCount(5).And.StartWith(new WidgetName("Alpha"));
+
+        var page = InNewSession(s => s.Widgets().GetAllPaged(spec => spec.Where(w => w.Rank < 3).OrderBy(w => w.Name), 2, 3));
+        page.Results.Select(w => w.Name).Should().Equal("Echo");
+        page.TotalCount.Should().Be(4);
+        InNewSession(s => s.Widgets().GetAllPaged(spec => spec.All(), pageSize: 2)).Results.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task AsyncBuilderReads_MatchTheirSynchronousCounterparts()
+    {
+        SeedRanked();
+        var session = OpenSession();
+        var token = CancellationToken.None;
+
+        (await session.Widgets().AnyAsync(spec => spec.Where(w => w.Rank == 3), cancellationToken: token)).Should().BeTrue();
+        (await session.Widgets().CountAsync(spec => spec.All(), cancellationToken: token)).Should().Be(5);
+        (await session.Widgets().GetFirstAsync(spec => spec.OrderBy(w => w.Name), cancellationToken: token)).Name
+            .Should().Be("Alpha");
+        (await session.Widgets().GetFirstOrDefaultAsync(spec => spec.OrderBy(w => w.Name).Select(w => new WidgetName(w.Name))))
+            .Should().Be(new WidgetName("Alpha"));
+        (await session.Widgets().GetSingleAsync(spec => spec.Where(w => w.Rank == 3))).Name.Should().Be("Bravo");
+        (await session.Widgets().GetSingleOrDefaultAsync(spec => spec.Where(w => w.Rank == 9))).Should().BeNull();
+        (await session.Widgets().GetAllAsync(spec => spec.OrderByDescending(w => w.Name))).Select(w => w.Name)
+            .Should().Equal("Echo", "Delta", "Charlie", "Bravo", "Alpha");
+        (await session.Widgets().GetAllAsync(spec => spec.All().Select(w => new WidgetName(w.Name)))).Should().HaveCount(5);
+        (await session.Widgets().GetAllPagedAsync(spec => spec.OrderBy(w => w.Name), 2, 4)).Results.Select(w => w.Name)
+            .Should().Equal("Echo");
+        (await session.Widgets().GetAllPagedAsync(spec => spec.All().Select(w => new WidgetName(w.Name)), 1, 1))
+            .TotalCount.Should().Be(5);
+    }
+
+    [Fact]
+    public void ANullBuilder_Throws()
+    {
+        var read = () => InNewSession(s => s.Widgets().GetAll((Func<SpecificationBuilder<Widget>, Specification<Widget>>)null!));
+
+        read.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
     public void ANullSpecification_Throws()
     {
         var read = () => InNewSession(s => s.Widgets().GetAll((Specification<Widget>)null!));

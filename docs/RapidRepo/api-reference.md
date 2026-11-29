@@ -8,7 +8,7 @@ The contracts below are provider-neutral. EF Core specifics, such as includes, t
 
 Every read has an async variant (`GetByIdAsync`, `GetAllAsync`, …) that also takes a `CancellationToken`.
 
-> **Specifications.** `Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged` also take a `Specification<TEntity>`, or a `Specification<TEntity, TResult>` for a projection, in place of `condition`, `orderBy` and `selector`; see [Specifications](querying.md#specifications). The overloads below that take an `orderBy`, or a `selector` together with a `condition`, are deprecated (`RRMIG002`) and removed in 10.0; see [Migrating from 9.x to 10.0](../migration/9.x-to-10.0.md).
+> **Specifications.** `Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged` also take a `Specification<TEntity>`, or a `Specification<TEntity, TResult>` for a projection, in place of `condition`, `orderBy` and `selector`; see [Specifications](querying.md#specifications). Each of those also takes a `Func<SpecificationBuilder<TEntity>, Specification<TEntity>>` (or `Specification<TEntity, TResult>`), such as `GetAll(spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name))`, so the entity type comes from the repository; see [Letting the repository supply the entity type](querying.md#letting-the-repository-supply-the-entity-type). The overloads below that take an `orderBy`, or a `selector` together with a `condition`, are deprecated (`RRMIG002`) and removed in 10.0; see [Migrating from 9.x to 10.0](../migration/9.x-to-10.0.md).
 
 ### GetById
 

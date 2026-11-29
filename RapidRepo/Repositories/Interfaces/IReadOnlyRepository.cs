@@ -1083,6 +1083,632 @@ public interface IReadOnlyRepository<TEntity, in TKey>
             cancellationToken);
     }
 
+    // Builder reads. The lambda receives a SpecificationBuilder<TEntity>, so the entity type comes from the
+    // repository: GetAll(spec => spec.Where(e => e.IsActive)). They run the lambda once and forward to the
+    // specification overloads above, so providers need not implement them.
+
+    /// <summary>
+    /// Checks if any entity matches the specification.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>True if any entity matches, otherwise false.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    bool Any(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return Any(build(default), options);
+    }
+
+    /// <summary>
+    /// Asynchronously checks if any entity matches the specification.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>True if any entity matches, otherwise false.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    Task<bool> AnyAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return AnyAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Counts the entities that match the specification.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The number of matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    int Count(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return Count(build(default), options);
+    }
+
+    /// <summary>
+    /// Asynchronously counts the entities that match the specification.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The number of matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    Task<int> CountAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return CountAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the first entity that matches the specification, in its order, or null if there is none.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The first matching entity, or null.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    TEntity? GetFirstOrDefault(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetFirstOrDefault(build(default), options);
+    }
+
+    /// <summary>
+    /// Gets the projection of the first entity that matches the specification, in its order, or the default value
+    /// if there is none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projection of the first matching entity, or the default value.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    TResult? GetFirstOrDefault<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetFirstOrDefault(build(default), options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the first entity that matches the specification, in its order, or null if there is none.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The first matching entity, or null.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    Task<TEntity?> GetFirstOrDefaultAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetFirstOrDefaultAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projection of the first entity that matches the specification, in its order, or the
+    /// default value if there is none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projection of the first matching entity, or the default value.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    Task<TResult?> GetFirstOrDefaultAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetFirstOrDefaultAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the first entity that matches the specification, in its order.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The first matching entity.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
+    TEntity GetFirst(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetFirst(build(default), options);
+    }
+
+    /// <summary>
+    /// Gets the projection of the first entity that matches the specification, in its order.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projection of the first matching entity.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
+    TResult GetFirst<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetFirst(build(default), options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the first entity that matches the specification, in its order.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The first matching entity.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
+    Task<TEntity> GetFirstAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetFirstAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projection of the first entity that matches the specification, in its order.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projection of the first matching entity.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no entity matches.</exception>
+    Task<TResult> GetFirstAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetFirstAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the only entity that matches the specification, or null if there is none.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The only matching entity, or null.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
+    TEntity? GetSingleOrDefault(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetSingleOrDefault(build(default), options);
+    }
+
+    /// <summary>
+    /// Gets the projection of the only entity that matches the specification, or the default value if there is none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projection of the only matching entity, or the default value.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
+    TResult? GetSingleOrDefault<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetSingleOrDefault(build(default), options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the only entity that matches the specification, or null if there is none.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The only matching entity, or null.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
+    Task<TEntity?> GetSingleOrDefaultAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetSingleOrDefaultAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projection of the only entity that matches the specification, or the default value if
+    /// there is none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projection of the only matching entity, or the default value.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when more than one entity matches.</exception>
+    Task<TResult?> GetSingleOrDefaultAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetSingleOrDefaultAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the only entity that matches the specification.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The only matching entity.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
+    TEntity GetSingle(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetSingle(build(default), options);
+    }
+
+    /// <summary>
+    /// Gets the projection of the only entity that matches the specification.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projection of the only matching entity.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
+    TResult GetSingle<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetSingle(build(default), options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the only entity that matches the specification.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The only matching entity.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
+    Task<TEntity> GetSingleAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetSingleAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projection of the only entity that matches the specification.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projection of the only matching entity.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no entity, or more than one, matches.</exception>
+    Task<TResult> GetSingleAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetSingleAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets all entities that match the specification, in its order.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    IEnumerable<TEntity> GetAll(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetAll(build(default), options);
+    }
+
+    /// <summary>
+    /// Gets the projections of all entities that match the specification, in its order.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The projections of the matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    IEnumerable<TResult> GetAll<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetAll(build(default), options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets all entities that match the specification, in its order.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    Task<IEnumerable<TEntity>> GetAllAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetAllAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets the projections of all entities that match the specification, in its order.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The projections of the matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    Task<IEnumerable<TResult>> GetAllAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetAllAsync(build(default), options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets one page of the entities that match the specification, in its order, or by <c>Id</c> when it has none.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per page.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The page, with the total number of matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
+    /// </exception>
+    Paged<TEntity> GetAllPaged(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetAllPaged(build(default), pageIndex, pageSize, options);
+    }
+
+    /// <summary>
+    /// Gets one page of the projections of the entities that match the specification, in its order, or by
+    /// <c>Id</c> when it has none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per page.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The page, with the total number of matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
+    /// </exception>
+    Paged<TResult> GetAllPaged<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetAllPaged(build(default), pageIndex, pageSize, options);
+    }
+
+    /// <summary>
+    /// Asynchronously gets one page of the entities that match the specification, in its order, or by <c>Id</c>
+    /// when it has none.
+    /// </summary>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per page.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The page, with the total number of matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
+    /// </exception>
+    Task<Paged<TEntity>> GetAllPagedAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetAllPagedAsync(build(default), pageIndex, pageSize, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously gets one page of the projections of the entities that match the specification, in its order,
+    /// or by <c>Id</c> when it has none.
+    /// </summary>
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per page.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The page, with the total number of matching entities.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1.
+    /// </exception>
+    Task<Paged<TResult>> GetAllPagedAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return GetAllPagedAsync(build(default), pageIndex, pageSize, options, cancellationToken);
+    }
+
     /// <summary>
     /// The condition the specification <c>Any</c> members forward for a specification without criteria, since the
     /// condition overload requires one.

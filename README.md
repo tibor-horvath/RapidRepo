@@ -184,7 +184,7 @@ public interface IProductRepository : IRepository<Product, long>
 public class ProductRepository(AppDbContext context) : EfRepository<Product, long>(context), IProductRepository
 {
     public async Task<IList<Product>> GetCheapestAsync(int count)
-        => (await GetAllPagedAsync(new Specification<Product>().OrderBy(p => p.Price), pageSize: count)).Results;
+        => (await GetAllPagedAsync(spec => spec.OrderBy(p => p.Price), pageSize: count)).Results;
 }
 
 // 2. Register in DI (Program.cs): scan the assembly that contains the repository
