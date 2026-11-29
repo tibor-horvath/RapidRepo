@@ -25,9 +25,8 @@ internal static class TenancyMessages
     public static string RootNotTenantEntity(Type entityType, Type rootType) =>
         $"'{entityType.Name}' is a tenant entity, but the root of its inheritance hierarchy, '{rootType.Name}', is " +
         $"not. EF Core only allows query filters on the root entity type, so {AddTenantQueryFilters} cannot isolate " +
-        $"'{entityType.Name}' rows. Implement ITenantEntity<TTenantKey>, or declare the [TenantKey] property, on " +
-        $"'{rootType.Name}', or map " +
-        $"'{entityType.Name}' outside that hierarchy.";
+        $"'{entityType.Name}' rows. Declare the tenant key on '{rootType.Name}', with ITenantEntity<TTenantKey> or " +
+        $"[TenantKey], or map '{entityType.Name}' outside that hierarchy.";
 
     public static string AnonymousFilter(Type entityType) =>
         $"'{entityType.Name}' has an anonymous query filter where the named tenant filter " +

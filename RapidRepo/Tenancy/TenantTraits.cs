@@ -11,8 +11,9 @@ namespace RapidRepo.Tenancy;
 /// Facts about tenant entities, resolved once per type and shared by every provider.
 /// </summary>
 /// <remarks>
-/// A tenant entity implements <see cref="ITenantEntity{TTenantKey}"/>, whose tenant key is <c>TenantId</c>, or marks
-/// one property with <see cref="TenantKeyAttribute"/>, whose type is then the tenant key type.
+/// A tenant entity has one property marked with <see cref="TenantKeyAttribute"/>, on the class itself or on an
+/// interface it implements; the property's type is the tenant key type. <see cref="ITenantEntity{TTenantKey}"/> is
+/// such an interface, with <c>TenantId</c> as the key.
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Advanced)]
 public static class TenantTraits
@@ -30,15 +31,14 @@ public static class TenantTraits
     private static readonly ConcurrentDictionary<Type, Accessor?> Accessors = new();
 
     /// <summary>
-    /// Gets the tenant key type of <paramref name="entityType"/>: the <c>TTenantKey</c> of the
-    /// <see cref="ITenantEntity{TTenantKey}"/> it implements, or the type of its <see cref="TenantKeyAttribute"/>
-    /// property.
+    /// Gets the tenant key type of <paramref name="entityType"/>: the type of its <see cref="TenantKeyAttribute"/>
+    /// property, such as the <c>TTenantKey</c> of an <see cref="ITenantEntity{TTenantKey}"/>.
     /// </summary>
     /// <param name="entityType">The entity type.</param>
     /// <returns>The tenant key type, or <see langword="null"/> when the type is not a tenant entity.</returns>
     /// <exception cref="InvalidOperationException">
-    /// The type implements <see cref="ITenantEntity{TTenantKey}"/> more than once, has more than one tenant key, or
-    /// has one that can't be read and written or is a nullable value type.
+    /// The type has more than one tenant key, or one that is implemented explicitly, can't be read and written, or is
+    /// a nullable value type.
     /// </exception>
     public static Type? GetTenantKeyType(Type entityType) => GetAccessor(entityType)?.KeyType;
 
@@ -52,8 +52,8 @@ public static class TenantTraits
     public static string? GetTenantKeyPropertyName(Type entityType) => GetAccessor(entityType)?.PropertyName;
 
     /// <summary>
-    /// Gets a value indicating whether <paramref name="entityType"/> is a tenant entity: it implements
-    /// <see cref="ITenantEntity{TTenantKey}"/>, or marks a property with <see cref="TenantKeyAttribute"/>.
+    /// Gets a value indicating whether <paramref name="entityType"/> is a tenant entity: it has a property marked with
+    /// <see cref="TenantKeyAttribute"/>, on the class or on an interface such as <see cref="ITenantEntity{TTenantKey}"/>.
     /// </summary>
     /// <param name="entityType">The entity type.</param>
     /// <returns><see langword="true"/> for a tenant entity.</returns>
@@ -86,8 +86,8 @@ public static class TenantTraits
     private static Accessor RequireAccessor(Type entityType, string paramName) =>
         GetAccessor(entityType)
         ?? throw new ArgumentException(
-            $"'{entityType.Name}' is not a tenant entity: it neither implements " +
-            $"{nameof(ITenantEntity<int>)}<TTenantKey> nor marks a property with {KeyAttribute}.",
+            $"'{entityType.Name}' is not a tenant entity: it has no property marked with {KeyAttribute}, on the class " +
+            $"or on an interface such as {nameof(ITenantEntity<int>)}<TTenantKey>.",
             paramName);
 
     private static Accessor? GetAccessor(Type entityType)
@@ -100,55 +100,33 @@ public static class TenantTraits
         FindKeyProperty(entityType) is { } property ? Accessor.For(property) : null;
 
     /// <summary>
-    /// Finds the tenant key: <c>TenantId</c> through <see cref="ITenantEntity{TTenantKey}"/>, otherwise the one
-    /// readable and writable property marked with <see cref="TenantKeyAttribute"/>.
+    /// Finds the tenant key: the one property marked with <see cref="TenantKeyAttribute"/>, on the class or on an
+    /// interface it implements, such as <see cref="ITenantEntity{TTenantKey}"/>.
     /// </summary>
     /// <returns>The key property, or <see langword="null"/> when the type is not a tenant entity.</returns>
     /// <exception cref="InvalidOperationException">The type has more than one key, or one that doesn't fit.</exception>
     private static PropertyInfo? FindKeyProperty(Type entityType)
     {
-        var tenantEntities = entityType
-            .GetInterfaces()
-            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ITenantEntity<>))
+        EnsureKeyInterfacesNotRepeated(entityType);
+
+        var keys = MarkedOnClass(entityType)
+            .Concat(MarkedOnInterfaces(entityType))
+            .GroupBy(p => (p.Module, p.MetadataToken))
+            .Select(g => g.First())
             .ToList();
 
-        if (tenantEntities.Count > 1)
-        {
-            throw new InvalidOperationException(
-                $"'{entityType.Name}' implements {nameof(ITenantEntity<int>)}<TTenantKey> more than once " +
-                $"({string.Join(", ", tenantEntities.Select(i => i.GenericTypeArguments[0].Name))}). An entity belongs to " +
-                "one tenant, so it must have one tenant key type.");
-        }
-
-        var marked = entityType
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => p.IsDefined(typeof(TenantKeyAttribute), inherit: true))
-            .ToList();
-
-        if (tenantEntities.Count == 1)
-        {
-            if (marked.FirstOrDefault(p => p.Name != DefaultKeyName) is { } other)
-            {
-                throw new InvalidOperationException(
-                    $"'{entityType.Name}' implements {nameof(ITenantEntity<int>)}<TTenantKey>, whose tenant key is " +
-                    $"{DefaultKeyName}, and also marks '{other.Name}' with {KeyAttribute}. An entity has one tenant key: " +
-                    $"remove {nameof(ITenantEntity<int>)}<TTenantKey> to keep the name '{other.Name}'.");
-            }
-
-            return tenantEntities[0].GetProperty(DefaultKeyName)!;
-        }
-
-        if (marked.Count == 0)
+        if (keys.Count == 0)
             return null;
 
-        if (marked.Count > 1)
+        if (keys.Count > 1)
         {
             throw new InvalidOperationException(
-                $"'{entityType.Name}' marks more than one property with {KeyAttribute} " +
-                $"({string.Join(", ", marked.Select(p => p.Name))}). An entity has one tenant key.");
+                $"'{entityType.Name}' has more than one tenant key ({string.Join(", ", keys.Select(p => p.Name))}). An " +
+                $"entity has one tenant key: mark one property with {KeyAttribute}, on the class or on an interface it " +
+                $"implements, such as {nameof(ITenantEntity<int>)}<TTenantKey>.");
         }
 
-        var property = marked[0];
+        var property = keys[0];
 
         if (Nullable.GetUnderlyingType(property.PropertyType) is { } underlying)
         {
@@ -166,6 +144,97 @@ public static class TenantTraits
         }
 
         return property;
+    }
+
+    /// <summary>
+    /// Rejects a generic key interface implemented with more than one type argument, such as
+    /// <c>ITenantEntity&lt;Guid&gt;</c> and <c>ITenantEntity&lt;int&gt;</c>: an entity has one tenant key type.
+    /// </summary>
+    private static void EnsureKeyInterfacesNotRepeated(Type entityType)
+    {
+        var repeated = entityType
+            .GetInterfaces()
+            .Where(i => i.IsGenericType && MarkedKeys(i).Any())
+            .GroupBy(i => i.GetGenericTypeDefinition())
+            .FirstOrDefault(g => g.Count() > 1);
+
+        if (repeated is null)
+            return;
+
+        var name = repeated.Key.Name.Substring(0, repeated.Key.Name.IndexOf('`'));
+
+        throw new InvalidOperationException(
+            $"'{entityType.Name}' implements {name}<TTenantKey> more than once " +
+            $"({string.Join(", ", repeated.Select(i => i.GenericTypeArguments[0].Name))}). An entity belongs to one " +
+            "tenant, so it must have one tenant key type.");
+    }
+
+    private static IEnumerable<PropertyInfo> MarkedKeys(Type contract) =>
+        contract.GetProperties().Where(p => p.IsDefined(typeof(TenantKeyAttribute), inherit: false));
+
+    private static IEnumerable<PropertyInfo> MarkedOnClass(Type entityType) =>
+        entityType
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.IsDefined(typeof(TenantKeyAttribute), inherit: true));
+
+    /// <summary>
+    /// The class properties that implement a <see cref="TenantKeyAttribute"/> property of an interface the type
+    /// implements.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The key is implemented explicitly, which a provider such as EF Core can't map.
+    /// </exception>
+    private static IEnumerable<PropertyInfo> MarkedOnInterfaces(Type entityType)
+    {
+        if (entityType.IsInterface || entityType.ContainsGenericParameters)
+            yield break;
+
+        foreach (var contract in entityType.GetInterfaces())
+        {
+            var marked = MarkedKeys(contract).ToList();
+            if (marked.Count == 0)
+                continue;
+
+            var map = entityType.GetInterfaceMap(contract);
+
+            foreach (var key in marked)
+                yield return ImplementingProperty(entityType, contract, map, key);
+        }
+    }
+
+    /// <summary>
+    /// The public class property that implements the interface key <paramref name="key"/>, which a provider maps to a
+    /// column.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The interface key has no getter, or the class doesn't implement it with a public property: it implements it
+    /// explicitly, or relies on the interface's default implementation.
+    /// </exception>
+    private static PropertyInfo ImplementingProperty(Type entityType, Type contract, InterfaceMapping map, PropertyInfo key)
+    {
+        if (key.GetMethod is null)
+        {
+            throw new InvalidOperationException(
+                $"The tenant key '{contract.Name}.{key.Name}' has no getter. A tenant key needs a public getter and " +
+                "setter: the unit of work reads it to check the tenant, and stamps it on insert.");
+        }
+
+        var getter = map.TargetMethods[Array.IndexOf(map.InterfaceMethods, key.GetMethod)];
+
+        if (getter.DeclaringType == contract)
+        {
+            throw new InvalidOperationException(
+                $"'{entityType.Name}' doesn't declare the tenant key '{contract.Name}.{key.Name}': it uses the " +
+                $"interface's default implementation. Declare a public property named {key.Name} on the entity, so the " +
+                "provider can map its column.");
+        }
+
+        return entityType
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .FirstOrDefault(p => p.GetMethod == getter)
+            ?? throw new InvalidOperationException(
+                $"'{entityType.Name}' implements the tenant key '{contract.Name}.{key.Name}' explicitly. " +
+                $"Implement it with a public property named {key.Name}, so the provider can map its column.");
     }
 
     private sealed record Accessor(Type KeyType, string PropertyName, Func<object, object?> Get, Action<object, object> Set)

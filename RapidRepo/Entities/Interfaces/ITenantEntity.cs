@@ -1,3 +1,5 @@
+using RapidRepo.Attributes;
+
 namespace RapidRepo.Entities.Interfaces;
 
 /// <summary>
@@ -21,8 +23,9 @@ namespace RapidRepo.Entities.Interfaces;
 /// and can be replaced for a block of code with <see cref="Tenancy.ITenantScope{TTenantKey}.Override"/>.
 /// </para>
 /// <para>
-/// To keep a domain name for the key, such as <c>HouseholdId</c>, don't implement this interface: mark that property
-/// with <see cref="Attributes.TenantKeyAttribute"/> instead.
+/// It is a ready-made tenant key: its <see cref="TenantId"/> carries <see cref="TenantKeyAttribute"/>. To keep a
+/// domain name for the key, such as <c>HouseholdId</c>, mark that property with the attribute instead, on the entity
+/// or on an interface of your own.
 /// </para>
 /// </remarks>
 /// <typeparam name="TTenantKey">The type of the tenant key, for example <see cref="Guid"/> or <see cref="string"/>.</typeparam>
@@ -32,5 +35,6 @@ public interface ITenantEntity<TTenantKey>
     /// <summary>
     /// Gets or sets the tenant the entity belongs to.
     /// </summary>
+    [TenantKey]
     TTenantKey TenantId { get; set; }
 }

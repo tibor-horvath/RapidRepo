@@ -9,8 +9,8 @@ using RapidRepo.Tenancy;
 namespace RapidRepo.EntityFrameworkCore.Tests.Tenancy;
 
 /// <summary>
-/// EF Core specifics of a tenant key with a domain name: foreign keys between entities whose tenant keys are named
-/// differently, and the model-building errors for an invalid key. The conformance suite covers the filter, stamping
+/// EF Core specifics of a tenant key with a domain name, declared on the entity or on an interface: foreign keys
+/// between entities whose tenant keys are named differently, and the model-building errors for an invalid key. The conformance suite covers the filter, stamping
 /// and guards.
 /// </summary>
 public sealed class RenamedTenantKeyTests : IDisposable
@@ -74,7 +74,7 @@ public sealed class RenamedTenantKeyTests : IDisposable
     }
 
     [Theory]
-    [InlineData(typeof(TwoKeysContext), "*more than one property*")]
+    [InlineData(typeof(TwoKeysContext), "*more than one tenant key*")]
     [InlineData(typeof(NullableKeyContext), "*nullable Guid*")]
     [InlineData(typeof(WrongTypeContext), "*tenant key type 'String'*context's tenant key type is 'Guid'*")]
     public void BuildingTheModel_RejectsAnInvalidTenantKey(Type contextType, string message)
@@ -103,10 +103,19 @@ public sealed class RenamedTenantKeyTests : IDisposable
         public Guid TenantId { get; set; }
     }
 
-    /// <summary>Refers to a <see cref="Plan"/> through (HouseholdId, PlanId) to (TenantId, Id): kept in the tenant by the database.</summary>
-    public class Visit : BaseEntity<int>
+    /// <summary>Declares the tenant key once, for the entities that implement it.</summary>
+    public interface IHouseholdOwned
     {
         [TenantKey]
+        Guid HouseholdId { get; set; }
+    }
+
+    /// <summary>
+    /// Refers to a <see cref="Plan"/> through (HouseholdId, PlanId) to (TenantId, Id): kept in the tenant by the
+    /// database. Its tenant key comes from <see cref="IHouseholdOwned"/>.
+    /// </summary>
+    public class Visit : BaseEntity<int>, IHouseholdOwned
+    {
         public Guid HouseholdId { get; set; }
 
         public int PlanId { get; set; }

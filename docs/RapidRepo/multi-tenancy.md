@@ -73,25 +73,36 @@ Two things to do next:
 
 ## Naming the tenant key
 
-An entity that already has an ownership column under a domain name, such as `HouseholdId` or `CompanyId`, can keep it. Instead of implementing `ITenantEntity<TTenantKey>`, mark the property with `[TenantKey]`; its type is the tenant key type:
+An entity that already has an ownership column under a domain name, such as `HouseholdId` or `CompanyId`, can keep it. The tenant key is the property marked with `[TenantKey]`, and its type is the tenant key type. `ITenantEntity<TTenantKey>` is only a ready-made interface whose `TenantId` carries the attribute.
+
+To declare the key once for every entity, put the attribute on an interface of your own:
 
 ```csharp
 using RapidRepo.Attributes;   // TenantKeyAttribute
 
-public class Chore : BaseAuditableDeletableEntity<int, Guid>
+public interface IHouseholdOwned
 {
     [TenantKey]
+    Guid HouseholdId { get; set; }
+}
+
+public class Chore : BaseAuditableDeletableEntity<int, Guid>, IHouseholdOwned
+{
     public Guid HouseholdId { get; set; }
     public string Title { get; set; } = string.Empty;
 }
 ```
 
+The compiler then makes every household-owned entity declare `HouseholdId`, and your code can use `IHouseholdOwned` as a marker. For a single entity, the attribute can also go on the entity's own property: `[TenantKey] public Guid HouseholdId { get; set; }`.
+
 The entity gets every rule on this page: the read filter, stamping, the update and delete guard, the concurrency token and the relationship check. Queries keep the domain name, such as `Where(c => c.HouseholdId == id)`. Wherever this page says `TenantId`, it means the entity's tenant key.
 
-- An entity has exactly one tenant key: one `[TenantKey]` property with a public getter and setter. It can't be a nullable value type such as `Guid?`: an unset key is its default value, which the commit stamps. An `ITenantEntity<TTenantKey>` uses `TenantId`, so don't mark another property there.
+- An entity has exactly one tenant key, on the class or on one of its interfaces, with a public getter and setter. An interface key is implemented with a public property of the same name: EF Core can't map an explicit implementation. The key can't be a nullable value type such as `Guid?`: an unset key is its default value, which the commit stamps. An `ITenantEntity<TTenantKey>` already has `TenantId` as its key, so don't mark another property there.
 - The key's type must be the context's tenant key type, as for `TenantId`.
 - Entities with different key names can share one model and refer to each other. A composite foreign key maps the dependent's key to the principal's, such as `(HouseholdId, InvoiceId)` to `(TenantId, Id)`.
-- Two keys, a nullable key, or a key of another type than the context's stops the model from building, with a message that names the problem.
+- Two keys, an explicitly implemented key, a nullable key, or a key of another type than the context's stops the model from building, with a message that names the problem.
+
+> **One attribute can isolate many tables.** Every entity that implements a key interface becomes a tenant entity: filtered, stamped and guarded. Adding `[TenantKey]` to an interface many entities already implement changes what each of those tables returns, so review which entities implement it. The model lists them, and `TenancyValidator` checks each one.
 
 ---
 
@@ -280,7 +291,7 @@ The EF Core validation warns about every foreign key between tenant entities tha
 
 ### Inheritance
 
-In an inheritance hierarchy, implement `ITenantEntity<TTenantKey>`, or declare the `[TenantKey]` property, on the root type, as for [soft delete](soft-delete.md#inheritance).
+In an inheritance hierarchy, declare the tenant key on the root type, through `ITenantEntity<TTenantKey>`, your own key interface, or a `[TenantKey]` property, as for [soft delete](soft-delete.md#inheritance).
 
 ---
 
@@ -288,7 +299,7 @@ In an inheritance hierarchy, implement `ITenantEntity<TTenantKey>`, or declare t
 
 Applications that already have a `TenantId` and their own `HasQueryFilter(e => e.TenantId == ...)`:
 
-1. Implement `ITenantEntity<TTenantKey>`. The existing `TenantId` property satisfies it. If the column has another name, mark it with `[TenantKey]` instead; see [Naming the tenant key](#naming-the-tenant-key).
+1. Implement `ITenantEntity<TTenantKey>`. The existing `TenantId` property satisfies it. If the column has another name, mark it with `[TenantKey]` instead, on the entity or on an interface of your own; see [Naming the tenant key](#naming-the-tenant-key).
 2. Remove the tenant condition from the existing filter. If the filter has other conditions, make it a named filter (`HasQueryFilter("MyFilter", ...)`). `AddTenantQueryFilters` refuses to replace an anonymous filter.
 3. Implement `ITenantDbContext<TTenantKey>` on the context, call `modelBuilder.AddTenantQueryFilters(this)`, and register a tenant provider.
 4. Wrap background jobs, seeding and admin paths that run without a tenant in `Override(...)` or `BeginHostScope()`. **Until you do, they throw.**

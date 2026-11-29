@@ -7,8 +7,9 @@ using RapidRepo.Tenancy;
 namespace RapidRepo.Tests.Tenancy;
 
 /// <summary>
-/// How <see cref="TenantTraits"/> finds an entity's tenant key: <c>TenantId</c> through
-/// <see cref="ITenantEntity{TTenantKey}"/>, or the one property marked with <see cref="TenantKeyAttribute"/>.
+/// How <see cref="TenantTraits"/> finds an entity's tenant key: the one property marked with
+/// <see cref="TenantKeyAttribute"/>, on the class or on an interface it implements, such as
+/// <see cref="ITenantEntity{TTenantKey}"/>.
 /// </summary>
 public class TenantTraitsTests
 {
@@ -30,6 +31,85 @@ public class TenantTraitsTests
     }
 
     private sealed class DerivedOwned : Owned;
+
+    /// <summary>An application's own interface that declares the tenant key once.</summary>
+    public interface IHouseholdOwned
+    {
+        [TenantKey]
+        Guid HouseholdId { get; set; }
+    }
+
+    private sealed class Meter : BaseEntity<int>, IHouseholdOwned
+    {
+        public Guid HouseholdId { get; set; }
+    }
+
+    private class OwnedMeter : BaseEntity<int>, IHouseholdOwned
+    {
+        public Guid HouseholdId { get; set; }
+    }
+
+    private sealed class DerivedMeter : OwnedMeter;
+
+    private sealed class MarkedTwice : BaseEntity<int>, IHouseholdOwned
+    {
+        [TenantKey]
+        public Guid HouseholdId { get; set; }
+    }
+
+    private sealed class TenantIdMarkedToo : BaseEntity<int>, ITenantEntity<Guid>
+    {
+        [TenantKey]
+        public Guid TenantId { get; set; }
+    }
+
+    private sealed class ExplicitKey : BaseEntity<int>, IHouseholdOwned
+    {
+        Guid IHouseholdOwned.HouseholdId { get; set; }
+    }
+
+    public interface IWriteOnlyKey
+    {
+        [TenantKey]
+        Guid HouseholdId { set; }
+    }
+
+    private sealed class WriteOnlyInterfaceKey : BaseEntity<int>, IWriteOnlyKey
+    {
+        public Guid HouseholdId { get; set; }
+    }
+
+    public interface IDefaultKey
+    {
+        [TenantKey]
+        Guid HouseholdId
+        {
+            get => Guid.Empty;
+            set { }
+        }
+    }
+
+    private sealed class DefaultInterfaceKey : BaseEntity<int>, IDefaultKey;
+
+    /// <summary>Another interface that marks the same key, which the class implements with one property.</summary>
+    public interface IHouseholdScoped
+    {
+        [TenantKey]
+        Guid HouseholdId { get; set; }
+    }
+
+    private sealed class TwoInterfacesOneProperty : BaseEntity<int>, IHouseholdOwned, IHouseholdScoped
+    {
+        public Guid HouseholdId { get; set; }
+    }
+
+    private sealed class InterfaceAndClassKeys : BaseEntity<int>, IHouseholdOwned
+    {
+        public Guid HouseholdId { get; set; }
+
+        [TenantKey]
+        public Guid CompanyId { get; set; }
+    }
 
     private sealed class TwoKeys : BaseEntity<int>
     {
@@ -67,7 +147,12 @@ public class TenantTraitsTests
     [InlineData(typeof(Chore), "HouseholdId", typeof(Guid))]
     [InlineData(typeof(Owned), "CompanyId", typeof(string))]
     [InlineData(typeof(DerivedOwned), "CompanyId", typeof(string))]
-    public void TheTenantKey_IsTenantId_OrTheMarkedProperty(Type entityType, string name, Type keyType)
+    [InlineData(typeof(Meter), "HouseholdId", typeof(Guid))]
+    [InlineData(typeof(DerivedMeter), "HouseholdId", typeof(Guid))]
+    [InlineData(typeof(MarkedTwice), "HouseholdId", typeof(Guid))]
+    [InlineData(typeof(TenantIdMarkedToo), "TenantId", typeof(Guid))]
+    [InlineData(typeof(TwoInterfacesOneProperty), "HouseholdId", typeof(Guid))]
+    public void TheTenantKey_IsTheMarkedProperty_OnTheClassOrAnInterface(Type entityType, string name, Type keyType)
     {
         TenantTraits.IsTenantEntity(entityType).Should().BeTrue();
         TenantTraits.GetTenantKeyPropertyName(entityType).Should().Be(name);
@@ -87,6 +172,18 @@ public class TenantTraitsTests
     }
 
     [Fact]
+    public void AKeyDeclaredOnAnInterface_IsReadAndWrittenThroughTheClassProperty()
+    {
+        var meter = new Meter();
+        var household = Guid.NewGuid();
+
+        TenantTraits.SetTenantId(meter, household);
+
+        meter.HouseholdId.Should().Be(household);
+        TenantTraits.GetTenantId(meter).Should().Be(household);
+    }
+
+    [Fact]
     public void ANonTenantEntity_HasNoTenantKey()
     {
         TenantTraits.IsTenantEntity(typeof(Plain)).Should().BeFalse();
@@ -94,10 +191,14 @@ public class TenantTraitsTests
     }
 
     [Theory]
-    [InlineData(typeof(TwoKeys), "*more than one property*HouseholdId, CompanyId*")]
+    [InlineData(typeof(TwoKeys), "*more than one tenant key (HouseholdId, CompanyId)*")]
     [InlineData(typeof(NullableKey), "*HouseholdId' is a nullable Guid*")]
     [InlineData(typeof(ReadOnlyKey), "*public getter and setter*")]
-    [InlineData(typeof(BothKeys), "*also marks 'HouseholdId'*one tenant key*")]
+    [InlineData(typeof(BothKeys), "*more than one tenant key (HouseholdId, TenantId)*")]
+    [InlineData(typeof(InterfaceAndClassKeys), "*more than one tenant key*")]
+    [InlineData(typeof(ExplicitKey), "*implements the tenant key 'IHouseholdOwned.HouseholdId' explicitly*")]
+    [InlineData(typeof(WriteOnlyInterfaceKey), "*'IWriteOnlyKey.HouseholdId' has no getter*")]
+    [InlineData(typeof(DefaultInterfaceKey), "*doesn't declare the tenant key 'IDefaultKey.HouseholdId'*default implementation*")]
     public void AnInvalidTenantKey_Throws_WithTheReason(Type entityType, string message)
     {
         var read = () => TenantTraits.GetTenantKeyType(entityType);
