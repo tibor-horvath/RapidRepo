@@ -140,6 +140,16 @@ public class Invoice : BaseAuditableDeletableEntity<int, Guid>, ITenantEntity<Gu
 }
 ```
 
+To keep a domain name for the key, mark that property with `[TenantKey]` (namespace `RapidRepo.Attributes`) instead of implementing the interface. See [Naming the tenant key](multi-tenancy.md#naming-the-tenant-key).
+
+```csharp
+public class Chore : BaseAuditableDeletableEntity<int, Guid>
+{
+    [TenantKey]
+    public Guid HouseholdId { get; set; }
+}
+```
+
 ---
 
 ## Choosing the right base class
@@ -153,7 +163,7 @@ public class Invoice : BaseAuditableDeletableEntity<int, Guid>, ITenantEntity<Gu
 | Track who created/modified + soft delete | `BaseAuditableDeletableEntity<TId, TUserKey>` |
 | Add soft delete to an existing hierarchy | Add `IDeletableEntity` or `IDeletableEntity<TUserKey>` to the hierarchy's root type |
 | Detect concurrent edits | `BaseVersionedEntity<TId>`, or add `IVersionedEntity` to any of the above |
-| Isolate rows per tenant | Add `ITenantEntity<TTenantKey>` to any of the above (on the hierarchy's root type) |
+| Isolate rows per tenant | Add `ITenantEntity<TTenantKey>`, or a `[TenantKey]` property, to any of the above (on the hierarchy's root type) |
 
 ---
 

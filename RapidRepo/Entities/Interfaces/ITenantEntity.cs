@@ -20,6 +20,10 @@ namespace RapidRepo.Entities.Interfaces;
 /// The tenant of the current request comes from the provider (for EF Core, <c>ITenantDbContext&lt;TTenantKey&gt;</c>),
 /// and can be replaced for a block of code with <see cref="Tenancy.ITenantScope{TTenantKey}.Override"/>.
 /// </para>
+/// <para>
+/// To keep a domain name for the key, such as <c>HouseholdId</c>, don't implement this interface: mark that property
+/// with <see cref="Attributes.TenantKeyAttribute"/> instead.
+/// </para>
 /// </remarks>
 /// <typeparam name="TTenantKey">The type of the tenant key, for example <see cref="Guid"/> or <see cref="string"/>.</typeparam>
 public interface ITenantEntity<TTenantKey>

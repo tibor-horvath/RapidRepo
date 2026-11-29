@@ -1,4 +1,5 @@
 using RapidRepo.Extensions;
+using RapidRepo.Tenancy;
 
 namespace RapidRepo.EntityFrameworkCore.Internal;
 
@@ -24,7 +25,8 @@ internal static class TenancyMessages
     public static string RootNotTenantEntity(Type entityType, Type rootType) =>
         $"'{entityType.Name}' is a tenant entity, but the root of its inheritance hierarchy, '{rootType.Name}', is " +
         $"not. EF Core only allows query filters on the root entity type, so {AddTenantQueryFilters} cannot isolate " +
-        $"'{entityType.Name}' rows. Implement ITenantEntity<TTenantKey> on '{rootType.Name}', or map " +
+        $"'{entityType.Name}' rows. Implement ITenantEntity<TTenantKey>, or declare the [TenantKey] property, on " +
+        $"'{rootType.Name}', or map " +
         $"'{entityType.Name}' outside that hierarchy.";
 
     public static string AnonymousFilter(Type entityType) =>
@@ -60,11 +62,13 @@ internal static class TenancyMessages
     public static string UnscopedForeignKey(Type dependentType, Type principalType, IEnumerable<string> properties, bool required)
     {
         var columns = string.Join(", ", properties);
+        var principalKey = TenantTraits.GetTenantKeyPropertyName(principalType) ?? "TenantId";
+        var dependentKey = TenantTraits.GetTenantKeyPropertyName(dependentType) ?? principalKey;
 
         return $"The foreign key from {dependentType.Name} to {principalType.Name} ({columns}) does not include " +
-            "TenantId, so the database lets it point at another tenant's row (commits through the unit of work are " +
-            "checked; raw SQL and other writers are not). Use a composite key: an alternate key (TenantId, Id) on " +
-            $"{principalType.Name} and a foreign key (TenantId, {columns}) on {dependentType.Name}." +
+            $"{principalKey}, so the database lets it point at another tenant's row (commits through the unit of work are " +
+            $"checked; raw SQL and other writers are not). Use a composite key: an alternate key ({principalKey}, Id) on " +
+            $"{principalType.Name} and a foreign key ({dependentKey}, {columns}) on {dependentType.Name}." +
             (required ? "" : " (Warning; RequireTenantScopedForeignKeys makes it an error.)");
     }
 }

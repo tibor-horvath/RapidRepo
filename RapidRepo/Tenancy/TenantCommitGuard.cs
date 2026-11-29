@@ -89,12 +89,13 @@ public sealed class TenantCommitGuard
 
         var entityType = entity.GetType();
         var tenantId = TenantTraits.GetTenantId(entity);
+        var key = KeyName(entityType);
 
         if (tenantId is string { Length: 0 })
         {
             throw new TenantViolationException(
-                $"The added {entityType.Name} has an empty string as its TenantId. An empty string is not a tenant: " +
-                "leave TenantId null to have the current tenant stamped.",
+                $"The added {entityType.Name} has an empty string as its {key}. An empty string is not a tenant: " +
+                $"leave {key} null to have the current tenant stamped.",
                 entityType);
         }
 
@@ -103,8 +104,8 @@ public sealed class TenantCommitGuard
             if (TenantKeys.IsNone(tenantId))
             {
                 throw new TenantViolationException(
-                    $"An {entityType.Name} was added in a host scope without a TenantId. A host scope has no tenant " +
-                    "to stamp, so set TenantId explicitly, or add it inside a tenant override instead.",
+                    $"An {entityType.Name} was added in a host scope without a {key}. A host scope has no tenant " +
+                    $"to stamp, so set {key} explicitly, or add it inside a tenant override instead.",
                     entityType);
             }
 
@@ -122,7 +123,7 @@ public sealed class TenantCommitGuard
         if (!Equals(tenantId, current))
         {
             throw new TenantViolationException(
-                $"An {entityType.Name} was added for a different tenant than the current one. Leave TenantId unset " +
+                $"An {entityType.Name} was added for a different tenant than the current one. Leave {key} unset " +
                 "to have the current tenant stamped, or add it inside a tenant override for its tenant.",
                 entityType);
         }
@@ -183,7 +184,7 @@ public sealed class TenantCommitGuard
         if (kind == TenantWriteKind.Update && !Equals(TenantTraits.GetTenantId(entity), current))
         {
             throw new TenantViolationException(
-                $"Cannot update the {entityType.Name}: its TenantId was changed. A row cannot move between tenants " +
+                $"Cannot update the {entityType.Name}: its {KeyName(entityType)} was changed. A row cannot move between tenants " +
                 "through the repository. Nothing was written.",
                 entityType);
         }
@@ -242,4 +243,7 @@ public sealed class TenantCommitGuard
     }
 
     private static string DescribeAction(TenantWriteKind kind) => kind == TenantWriteKind.Delete ? "delete" : "update";
+
+    /// <summary>The name of the entity's tenant key, for messages: <c>TenantId</c>, or the property marked <c>[TenantKey]</c>.</summary>
+    private static string KeyName(Type entityType) => TenantTraits.GetTenantKeyPropertyName(entityType) ?? "TenantId";
 }

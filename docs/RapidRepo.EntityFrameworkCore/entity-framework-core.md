@@ -235,7 +235,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
 }
 ```
 
-- `AddTenantQueryFilters(this)` adds a **named** filter, `RapidRepo.Tenant` (`ModelBuilderExtensions.TenantFilterKey`), to the root of every entity hierarchy that implements `ITenantEntity<TTenantKey>`. `IncludeDeleted` never lifts it.
+- `AddTenantQueryFilters(this)` adds a **named** filter, `RapidRepo.Tenant` (`ModelBuilderExtensions.TenantFilterKey`), to the root of every tenant entity hierarchy, one that implements `ITenantEntity<TTenantKey>` or has a `[TenantKey]` property, comparing that tenant key. `IncludeDeleted` never lifts it.
 - The filter reads the tenant **on every query**, through the context: the innermost `ITenantScope.Override`, else `CurrentTenantId`. Inside a host scope it matches every row.
 - `EfUnitOfWork` reads the tenant from the same `CurrentTenantId`, so reads and commits always agree.
 - Constructing the context never reads the tenant, so `dotnet ef migrations` needs none.
