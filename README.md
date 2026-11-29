@@ -227,6 +227,7 @@ The documentation is written with AI assistance and reviewed by the maintainer. 
 
 - **Core concepts:** [Entities](docs/RapidRepo/entities.md) · [Repositories](docs/RapidRepo/repositories.md) · [Unit of Work](docs/RapidRepo/unit-of-work.md) · [Querying](docs/RapidRepo/querying.md)
 - **Features:** [Soft Delete](docs/RapidRepo/soft-delete.md) · [Auditing](docs/RapidRepo/auditing.md) · [Optimistic Concurrency](docs/RapidRepo/concurrency.md) · [Transactions](docs/RapidRepo/transactions.md) · [Multi-Tenancy](docs/RapidRepo/multi-tenancy.md)
+- **Recipes:** [End-to-end examples](docs/RapidRepo/recipes.md): admin grid, search, infinite scroll, `If-Match` edits, transactions, trash bin, tenant jobs, error mapping, tests
 - **Reference:** [API Reference](docs/RapidRepo/api-reference.md) · [Writing a provider](docs/RapidRepo/providers.md)
 - **Packages:** [EF Core](docs/RapidRepo.EntityFrameworkCore/entity-framework-core.md) · [EF Core registration](docs/RapidRepo.EntityFrameworkCore/ef-core-registration.md) · [Dependency Injection](docs/RapidRepo.Extensions.DependencyInjection/dependency-injection.md) · [Generated Unit of Work](docs/RapidRepo.SourceGenerators/generate-unit-of-work.md)
 - **Upgrading:** [Migrating from 8.x to 9.0](docs/migration/8.x-to-9.0.md)

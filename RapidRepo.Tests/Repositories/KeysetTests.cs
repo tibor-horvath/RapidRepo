@@ -76,6 +76,18 @@ public class KeysetTests
     }
 
     [Fact]
+    public void After_TiesStringsTheWayItSortsThem()
+    {
+        // A composed and a decomposed "é" compare equal under string.Compare, but not ordinally.
+        Item[] items = [new() { Id = 1, Name = "é" }, new() { Id = 2, Name = "é" }];
+        var keyset = Keyset<Item>.For(SortOrder<Item>.By(i => i.Name), Id);
+
+        var after = items.AsQueryable().Where(keyset.After(keyset.CursorOf(items[0]))).ToList();
+
+        after.Should().ContainSingle().Which.Id.Should().Be(2, "the tie falls to Id, so the row isn't skipped");
+    }
+
+    [Fact]
     public void After_ReadsTheCursorValuesAsParameters_NotLiterals()
     {
         var keyset = Keyset<Item>.For(SortOrder<Item>.By(i => i.Rank), Id);

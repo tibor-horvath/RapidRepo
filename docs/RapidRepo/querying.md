@@ -1,12 +1,54 @@
 # Querying
 
-Specifications, filtering, sorting, projection, paging and bulk writes. These patterns use only the provider-neutral contract; [API Reference](api-reference.md) lists every method and parameter. For EF Core specifics (eager loading, tracking, split queries, `IQueryable`, query filters), see [EF Core](../RapidRepo.EntityFrameworkCore/entity-framework-core.md).
+How to read entities: filter, sort, project, count and page. Everything here is provider-neutral; [API Reference](api-reference.md) lists every method and parameter, and [EF Core](../RapidRepo.EntityFrameworkCore/entity-framework-core.md) covers includes, tracking, split queries and `IQueryable`.
+
+---
+
+## Quick start
+
+```csharp
+// Filter
+var active = await unitOfWork.Products.GetAllAsync(p => p.IsActive);
+
+// Filter and sort
+var byName = await unitOfWork.Products.GetAllAsync(spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name));
+
+// Read only the columns you need
+var rows = await unitOfWork.Products.GetAllAsync(
+    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name).Select(p => new ProductSummary(p.Id, p.Name, p.Price)));
+
+// One page for a grid (pageIndex is 1-based)
+Paged<Product> page = await unitOfWork.Products.GetAllPagedAsync(
+    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name), pageIndex: 2, pageSize: 25);
+
+// Count, check, aggregate
+long count = await unitOfWork.Products.CountAsync(p => p.IsActive);
+bool exists = await unitOfWork.Products.ExistsByIdAsync(id);
+decimal top = await unitOfWork.Products.MaxAsync(p => p.Price);
+```
+
+| You want | Use |
+|---|---|
+| Every match | `GetAll` |
+| One entity | `GetById`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)` |
+| Several known IDs | `GetByIds` |
+| The first N | `GetAll` with [`Take`](#reading-the-first-n-entities-take-and-skip) |
+| A page and the total | [`GetAllPaged`](#paged-queries) |
+| A page and "is there more?" | [`GetSlice`](#pages-without-a-count) |
+| An endless feed, or a walk through rows that others are adding to | [`GetSliceAfter`](#keyset-paging) |
+| A number | `Count`, `Any`, `ExistsById`, `Max`, `Min` |
+
+Every read has an async version. Soft-deleted entities are left out unless you pass `new ReadOptions { IncludeDeleted = true }`; see [Soft Delete](soft-delete.md#reading-deleted-entities).
+
+For complete endpoints built from these reads, see [Recipes](recipes.md).
 
 ---
 
 ## Specifications
 
-A `Specification<TEntity>` describes *what* to read: which entities (its criteria), in which order, and optionally a window of them (`Skip`/`Take`). Every query that returns, counts, aggregates or checks a set of entities takes one: `Any`, `Count`, `Max`, `Min`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll`, `GetAllPaged`, `GetSlice` and `GetSliceAfter`, each with an async version.
+A `Specification<TEntity>` says *what* to read: which entities (its criteria), in which order, and optionally a window of them. A plain filter doesn't need one: `GetAll(p => p.IsActive)` takes the condition directly, and `GetAll()` reads everything. Anything with an order, a window or a projection uses a specification.
+
+*How* to read (soft delete, and provider hints such as tracking and includes) goes in `ReadOptions`, and paging goes in method arguments, so one specification works for every read.
 
 ```csharp
 var expensive = Specification<Product>
@@ -18,30 +60,22 @@ var products = await unitOfWork.Products.GetAllAsync(expensive);
 var count = await unitOfWork.Products.CountAsync(expensive);
 ```
 
-Criteria are expression trees, which is what lets each provider translate them for its store. *How* to read (soft delete, and provider hints such as tracking and includes) stays in `ReadOptions`, and paging stays a method argument, so the same specification works for every read.
-
-A simple filter doesn't need one: condition-only calls such as `GetAll(p => p.IsActive)`, `Count(p => p.IsActive)` or `GetAllPaged(p => p.IsActive, pageIndex: 2)` take the condition directly, and `GetAll()` reads every entity. Anything with an order, and any projection that also filters, uses a specification.
+Specifications are immutable: every method returns a new one.
 
 ### Letting the repository supply the entity type
 
-`Specification<Product>.Where(...)` names the entity type, although the repository already knows it. Every read that takes a specification also takes a lambda that builds one from a `SpecificationBuilder<TEntity>`, so the type comes from the repository. This is the shortest way to write an ordered or projected query:
+Every read that takes a specification also takes a lambda that builds one, so you don't have to name the entity type the repository already knows:
 
 ```csharp
 var products = await unitOfWork.Products.GetAllAsync(
     spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name));
-
-var summaries = await unitOfWork.Products.GetAllPagedAsync(
-    spec => spec.OrderByDescending(p => p.Price).Select(p => new ProductSummary(p.Id, p.Name, p.Price)),
-    pageIndex: 2);
 ```
 
-The builder only starts the specification, with `Where`, `OrderBy`, `OrderByDescending` or `All()`; the rest of the chain (`And`, `Or`, `ThenBy`, `Select`, …) is the ordinary `Specification<TEntity>` API. The lambda runs once per read, and the provider receives a plain specification, so both forms translate the same way. Named specifications don't need it, since `new ActiveProductsIn(categoryId)` already fixes the type.
-
-`GetAll(p => p.IsActive)` and `GetAll(spec => spec.Where(...))` are both single-lambda calls; the compiler picks the overload whose lambda body compiles. That is ambiguous (`CS0121`) only when the body fits both: when the entity itself has a member called `Where`, `OrderBy`, `OrderByDescending` or `All` that fits the call and returns `bool`, or when the body is just `default`, as in `GetAll(p => default)`. For such a call, name the parameter (`GetAll(condition: a => a.All())`, `GetAll(condition: p => default)`), type the lambda (`(SpecificationBuilder<Archive> spec) => spec.All()`), or pass `Specification<Archive>.Where(...)`.
+The builder starts the chain with `Where`, `OrderBy`, `OrderByDescending` or `All()`. The rest (`And`, `Or`, `ThenBy`, `Select`, …) is the ordinary `Specification<TEntity>` API, and the provider receives a plain specification either way. In rare cases a builder lambda is [ambiguous with a condition](#ambiguous-single-lambda-calls-cs0121).
 
 ### Naming and reusing a query
 
-Derive from `Specification<TEntity>` to give a query a name and reuse it across call sites:
+Derive from `Specification<TEntity>` to give a query a name and reuse it:
 
 ```csharp
 public sealed class ActiveProductsIn(long categoryId) : Specification<Product>(
@@ -54,7 +88,7 @@ var any = await unitOfWork.Products.AnyAsync(new ActiveProductsIn(categoryId));
 
 ### Combining specifications
 
-`And`, `Or` and `Not`, or the `&`, `|` and `!` operators, combine specifications into one expression. The lambda parameters are rebound, so the result translates wherever the parts do:
+`And`, `Or` and `Not`, or the `&`, `|` and `!` operators, combine specifications into one expression that translates wherever the parts do:
 
 ```csharp
 var discounted = Specification<Product>.Where(p => p.Discount > 0);
@@ -64,58 +98,33 @@ var deals = await unitOfWork.Products.GetAllAsync(
     (discounted | clearance) & !Specification<Product>.Where(p => p.IsArchived));
 ```
 
-The combined specification keeps the left operand's order, or takes the right one's when the left has none. Specifications are immutable: every method returns a new one.
-
----
+`And` and `Or` also take a lambda, which is how optional filters are added one by one: `spec = spec.And(p => p.Price >= min)`. The result keeps the left operand's order, or the right one's when the left has none.
 
 ### Reading the first N entities: `Take` and `Skip`
-
-`Take` and `Skip` set a window on a specification, so a top-N read doesn't need paging or its `COUNT`:
 
 ```csharp
 var latest = await unitOfWork.Orders.GetAllAsync(spec => spec.OrderByDescending(o => o.CreatedAt).Take(5));
 var nextFive = await unitOfWork.Orders.GetAllAsync(spec => spec.OrderByDescending(o => o.CreatedAt).Skip(5).Take(5));
 ```
 
-- They compose like LINQ's: `Take(10).Take(5)` reads 5 entities, and `Take(10).Skip(2)` reads the 3rd to the 10th.
-- **A window without an order reads by ascending `Id`**, so every provider returns the same entities.
-- The window applies first in every read: `Count(spec => spec.Take(10))` is at most 10, and `GetSingle` checks uniqueness inside the window.
-- Set the criteria and order first, and call `Skip` and `Take` last. A windowed specification's criteria and order can't change: `And`, `Or`, `!`, `OrderBy` and `ThenBy` throw `InvalidOperationException`, because they would apply to entities the window has already chosen.
-- Paged reads set their own window, so `GetAllPaged`, `GetSlice` and `GetSliceAfter` throw `ArgumentException` for a windowed specification.
+Call `Skip` and `Take` last, after the criteria and the order. Without an order, a window reads by ascending `Id`. See [Windows](#windows) for how they compose and what they rule out.
 
 ### Distinct values
 
-`Distinct` on a projecting specification reads each projected value once, like SQL `SELECT DISTINCT`:
+`Distinct` on a projecting specification reads each value once, like SQL `SELECT DISTINCT`:
 
 ```csharp
 var departmentIds = await unitOfWork.Employees.GetAllAsync(
     spec => spec.Where(e => e.IsActive).Select(e => e.DepartmentId).Distinct());
 ```
 
-SQL `DISTINCT` can't order by columns outside the projection, so a distinct specification has no order or window (`NotSupportedException`), and the paged reads reject it. `Count` counts entities, not values, so it throws for a distinct specification too: read the values and count them.
-
----
-
-## Counting and aggregates
-
-`Count` returns a `long`, so counts of large tables can't overflow. `Max` and `Min` compare one value across the matching entities in the store:
-
-```csharp
-long active = await unitOfWork.Products.CountAsync(p => p.IsActive);
-decimal top = await unitOfWork.Products.MaxAsync(p => p.Price, spec => spec.Where(p => p.CategoryId == id));
-DateTime? lastOrder = await unitOfWork.Orders.MaxAsync(o => (DateTime?)o.CreatedAt, spec => spec.Where(o => o.CustomerId == customerId));
-```
-
-- The selector comes first, then an optional specification or a builder lambda.
-- As in LINQ, an empty set throws `InvalidOperationException` for a non-nullable value. Select a nullable one, such as `(DateTime?)o.CreatedAt`, to get `null` instead.
-- The specification's window applies; its order and projection are not used.
-- `Sum` and `Average` are not part of the contract yet.
+A distinct specification can't be ordered, windowed, paged or counted; see [Distinct](#distinct).
 
 ---
 
 ## Projecting to a DTO
 
-`Select` turns a specification into a `Specification<TEntity, TResult>` that projects each entity. Where the provider can translate the selector, it runs in the store and only the selected columns are loaded; otherwise the provider loads the matching entities and applies the selector in memory:
+`Select` turns a specification into one that returns a DTO or a single value. Where the provider can translate the selector, only the selected columns are read:
 
 ```csharp
 record ProductSummary(long Id, string Name, decimal Price);
@@ -125,66 +134,63 @@ var summaries = await unitOfWork.Products.GetAllAsync(
         .OrderBy(p => p.Name)
         .Select(p => new ProductSummary(p.Id, p.Name, p.Price)));
 
-// Scalars work too.
-IEnumerable<long> ids = await unitOfWork.Products.GetAllAsync(
-    spec => spec.Where(p => p.IsActive).Select(p => p.Id));
+IEnumerable<long> ids = await unitOfWork.Products.GetAllAsync(spec => spec.Where(p => p.IsActive).Select(p => p.Id));
 string? name = await unitOfWork.Products.GetByIdAsync(id, selector: p => p.Name);
 ```
 
-A projection of every entity can also pass the selector alone, `GetAll(p => new { p.Id, p.Name })`. That shorthand requires a reference-type result, so that `GetAll(p => p.IsActive)` always means a condition; for scalars, use a specification as above.
-
-Call `Select` last: `And`, `Or`, `OrderBy` and `ThenBy` keep the projection, but the `&`, `|` and `!` operators don't. Projections are never tracked by the provider.
+Call `Select` last. Projections are never tracked. See [Projections](#projections) for the selector-only shorthand and what the operators do to a projection.
 
 ---
 
-## Bulk fetch by IDs
-
-Use `GetByIdsAsync` when you have a set of known keys and want all matching entities in a single query:
+## Counting and aggregates
 
 ```csharp
-IEnumerable<Product> products = await unitOfWork.Products.GetByIdsAsync(ids);
+long active = await unitOfWork.Products.CountAsync(p => p.IsActive);
+decimal top = await unitOfWork.Products.MaxAsync(p => p.Price, spec => spec.Where(p => p.CategoryId == id));
+DateTime? lastOrder = await unitOfWork.Orders.MaxAsync(o => (DateTime?)o.CreatedAt, spec => spec.Where(o => o.CustomerId == customerId));
+```
 
+`Count` returns a `long`. For `Max` and `Min`, the selector comes first, then an optional specification. Select a nullable value, as for `lastOrder`, when there may be no matches: a non-nullable one [throws on an empty set](#aggregates). `Sum` and `Average` are not part of the contract yet.
+
+---
+
+## Reading by ID
+
+```csharp
+Product? product = await unitOfWork.Products.GetByIdAsync(id);
+bool exists = await unitOfWork.Products.ExistsByIdAsync(id);
+
+IEnumerable<Product> products = await unitOfWork.Products.GetByIdsAsync(ids);
 IEnumerable<ProductSummary> summaries = await unitOfWork.Products.GetByIdsAsync(ids,
     selector: p => new ProductSummary(p.Id, p.Name, p.Price));
 ```
 
-An empty `ids` collection returns an empty result immediately, without querying the store. Soft-deleted entities are excluded unless you pass `new ReadOptions { IncludeDeleted = true }`.
+`GetByIdsAsync` reads all matches in one query; an empty `ids` returns an empty result without querying. Use `ExistsByIdAsync` rather than `AnyAsync(e => e.Id == id)`.
 
 ---
 
 ## Paged queries
 
-`GetAllPagedAsync` returns a `Paged<T>` suitable for list views and APIs:
-
-```csharp
-Paged<Product> page = await unitOfWork.Products.GetAllPagedAsync(
-    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name),
-    pageIndex: 2,
-    pageSize: 25);
-
-Console.WriteLine($"Page {page.Page} of {page.TotalPages} ({page.TotalCount} total)");
-```
-
-**Without an order, paging orders by `Id`.** The order is therefore deterministic and the same on every provider, which also satisfies databases that require an `ORDER BY` for offset paging.
-
-Each page is a separate offset query, so a deterministic order keeps pages consistent only while the data does not change. A row inserted or deleted between two page requests shifts the offsets, and the next page then repeats or skips rows. When a caller must walk every row exactly once while others write, use [keyset paging](#keyset-paging), or read from a snapshot.
-
-Pass a projecting specification to project each page item:
+`GetAllPagedAsync` returns a `Paged<T>` with the page's `Results`, `TotalCount`, `TotalPages`, `HasPrevious` and `HasNext`:
 
 ```csharp
 Paged<ProductSummary> page = await unitOfWork.Products.GetAllPagedAsync(
     spec => spec.Where(p => p.IsActive)
         .OrderBy(p => p.Name)
         .Select(p => new ProductSummary(p.Id, p.Name, p.Price)),
-    pageIndex: 1,
+    pageIndex: 2,
     pageSize: 25);
+
+Console.WriteLine($"Page {page.Page} of {page.TotalPages} ({page.TotalCount} total)");
 ```
 
-> **Two queries:** paging counts the matching rows, then fetches the page. When the total isn't needed, as with infinite scroll or "next page" links, read a [slice](#pages-without-a-count) instead.
+- `pageIndex` is 1-based. Without an order, pages are ordered by `Id`, so every provider returns the same pages.
+- Paging runs two queries: a count, then the page. When you don't need the total, read a [slice](#pages-without-a-count).
+- Pages are offsets, so rows written between two requests can shift them; see [Offset paging while data changes](#offset-paging-while-data-changes).
 
 ### Pages without a count
 
-`GetSlice` reads a page without counting: it reads one entity more than the page size to tell whether another page follows. It takes the same arguments and ordering rules as `GetAllPaged`, and returns a `Slice<T>`:
+`GetSlice` takes the same arguments as `GetAllPaged` but skips the count. It returns a `Slice<T>` that only says whether another page follows:
 
 ```csharp
 Slice<Product> slice = await unitOfWork.Products.GetSliceAsync(
@@ -197,54 +203,80 @@ if (slice.HasNext) { /* show a "next" link */ }
 
 ### Keyset paging
 
-Offset paging gets slower the further you page, and skips or repeats rows when rows are written between requests. `GetSliceAfter` pages by the sort keys of the last row instead: each slice carries a cursor, `Next`, that the following read seeks past.
+`GetSliceAfter` continues after the last row of the previous slice instead of skipping an offset. It stays fast however deep you page, and rows added or removed between reads don't shift the slices:
 
 ```csharp
 var first = await unitOfWork.Orders.GetSliceAfterAsync(spec => spec.OrderByDescending(o => o.CreatedAt), after: null, pageSize: 50);
 var second = await unitOfWork.Orders.GetSliceAfterAsync(spec => spec.OrderByDescending(o => o.CreatedAt), first.Next, pageSize: 50);
 ```
 
+`first.Next` is a `KeysetCursor`, `null` after the last slice. To hand it to a client as a token, see [Recipes — An infinite-scroll feed](recipes.md#an-infinite-scroll-feed). Sort keys must be non-nullable members of the entity, and keyset paging reads forward only; the full rules are under [Keyset paging rules](#keyset-paging-rules).
+
+---
+
+## Writing many entities
+
+```csharp
+await unitOfWork.Products.AddRangeAsync(newProducts);
+await unitOfWork.CommitAsync();
+
+foreach (var p in products) p.Price *= 1.1m;
+unitOfWork.Products.UpdateRange(products);
+await unitOfWork.CommitAsync();
+```
+
+Call `UpdateRange` (or `Update`) even for entities loaded through the same unit of work: only change-tracking providers notice changes without it. See [Repositories — How writes behave](repositories.md#how-writes-behave).
+
+---
+
+## Edge cases and details
+
+You can skip this section until one of these comes up.
+
+### Ambiguous single-lambda calls (`CS0121`)
+
+`GetAll(p => p.IsActive)` and `GetAll(spec => spec.Where(...))` are both single-lambda calls, and the compiler picks the overload whose lambda body compiles. The call is ambiguous only when the body fits both:
+
+- the entity has a member called `Where`, `OrderBy`, `OrderByDescending` or `All` that fits the call and returns `bool`, or
+- the body is just `default`, as in `GetAll(p => default)`.
+
+Name the parameter (`GetAll(condition: a => a.All())`), type the lambda (`(SpecificationBuilder<Archive> spec) => spec.All()`), or pass `Specification<Archive>.Where(...)`.
+
+### Windows
+
+- `Skip` and `Take` compose like LINQ's: `Take(10).Take(5)` reads 5 entities, and `Take(10).Skip(2)` reads the 3rd to the 10th.
+- The window applies first in every read: `Count(spec => spec.Take(10))` is at most 10, and `GetSingle` checks uniqueness inside the window.
+- A windowed specification's criteria and order can't change: `And`, `Or`, `!`, `OrderBy` and `ThenBy` throw `InvalidOperationException`, because they would apply to entities the window has already chosen.
+- Paged reads set their own window, so `GetAllPaged`, `GetSlice` and `GetSliceAfter` throw `ArgumentException` for a windowed specification.
+
+### Distinct
+
+SQL `DISTINCT` can't order by columns outside the projection, so a distinct specification has no order or window (`NotSupportedException`), and the paged reads reject it. `Count` counts entities, not values, so it throws for a distinct specification too: read the values and count them.
+
+### Projections
+
+- Where the provider can't translate a selector, it loads the matching entities and applies the selector in memory.
+- A projection of every entity can pass the selector alone: `GetAll(p => new { p.Id, p.Name })`. That shorthand needs a reference-type result, so that `GetAll(p => p.IsActive)` always means a condition. For scalars, use a specification.
+- `And`, `Or`, `OrderBy` and `ThenBy` keep a projection, but the `&`, `|` and `!` operators drop it.
+
+### Aggregates
+
+- As in LINQ, `Max` and `Min` over an empty set throw `InvalidOperationException` for a non-nullable value, and return `null` for a nullable one.
+- The specification's window applies, and its order only decides which entities the window holds; without a window, the order is ignored. Its projection is not used.
+
+### Offset paging while data changes
+
+Each page is a separate offset query. An order keeps pages consistent only while the data doesn't change: a row inserted or deleted between two requests shifts the offsets, and the next page repeats or skips a row. When a caller must see every row exactly once while others write, use [keyset paging](#keyset-paging) on sort keys that don't change, or read from a snapshot. The default order by `Id` also satisfies databases that require an `ORDER BY` for offset paging.
+
+### Keyset paging rules
+
+- Rows added or removed between reads don't shift the slices, as long as no row's sort-key values change: a row whose sort key changes between reads can be skipped or read twice.
 - The read orders by the specification's order with `Id` appended as the final tie-breaker, so rows with equal sort keys still have one order. Without an order, it pages by `Id`.
 - It filters with `(k1 > v1) OR (k1 = v1 AND k2 > v2) ...`, with `<` for descending keys, which every database can serve from an index on the sort keys.
 - Sort keys must be non-nullable properties or fields of the entity, because databases sort `NULL` differently. Others throw `NotSupportedException`.
 - A cursor belongs to its order: passing it to a read with another order throws `ArgumentException`.
 - Projections work too; the read fetches the sort keys alongside the projected values.
-- Keyset paging reads forward only.
-
-To send a cursor to a client, serialize its `Values` and `Order`, and restore each value with its key's type when you rebuild it with `new KeysetCursor(values, order)`.
-
----
-
-## Soft-deleted entities in reads
-
-Reads exclude soft-deleted entities by default. Pass `new ReadOptions { IncludeDeleted = true }` to see them; see [Soft Delete](soft-delete.md#reading-deleted-entities).
-
----
-
-## Checking existence by ID
-
-Use `ExistsByIdAsync` instead of `AnyAsync(e => e.Id == id)` when you only need to know whether an entity with a specific key exists:
-
-```csharp
-bool exists = await unitOfWork.Products.ExistsByIdAsync(id);
-```
-
----
-
-## Bulk insert and update
-
-```csharp
-await unitOfWork.Products.AddRangeAsync(newProducts);
-await unitOfWork.CommitAsync(userId: currentUserId);
-
-foreach (var p in products) p.Price *= 1.1m;
-unitOfWork.Products.UpdateRange(products);
-await unitOfWork.CommitAsync(userId: currentUserId);
-```
-
-Call `UpdateRange` (or `Update`) even for entities you loaded through the same unit of work. Only change-tracking providers notice changes without it.
-
-To record the user in the audit fields, see [Auditing](auditing.md#the-current-user).
+- To send a cursor to a client, serialize its `Values` and `Order`, and rebuild it with `new KeysetCursor(values, order)`, restoring each value with its key's type. A value of the wrong type throws `ArgumentException`.
 
 ---
 

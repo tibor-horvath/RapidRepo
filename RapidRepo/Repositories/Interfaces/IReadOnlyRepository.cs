@@ -178,7 +178,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Checks if any entity matches the specification.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>True if any entity matches, otherwise false.</returns>
@@ -189,7 +190,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>True if any entity matches, otherwise false.</returns>
@@ -215,7 +216,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Asynchronously checks if any entity matches the specification.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -230,7 +232,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -268,7 +270,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The number of matching entities.</returns>
@@ -313,7 +315,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -685,7 +687,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Gets the only entity that matches the specification, or null if there is none.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity, or null.</returns>
@@ -696,7 +699,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Gets the projection of the only entity that matches the specification, or the default value if there is none.
     /// </summary>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
-    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="specification">
+    /// The projecting specification. Its order is used only to place its window.
+    /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity, or the default value.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="specification"/> is null.</exception>
@@ -708,7 +713,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity, or null.</returns>
@@ -726,7 +731,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity, or the default value.</returns>
@@ -771,7 +776,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Asynchronously gets the only entity that matches the specification, or null if there is none.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -787,7 +793,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// there is none.
     /// </summary>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
-    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="specification">
+    /// The projecting specification. Its order is used only to place its window.
+    /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The projection of the only matching entity, or the default value.</returns>
@@ -803,7 +811,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -824,7 +832,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -863,7 +871,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Gets the only entity that matches the specification.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity.</returns>
@@ -874,7 +883,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Gets the projection of the only entity that matches the specification.
     /// </summary>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
-    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="specification">
+    /// The projecting specification. Its order is used only to place its window.
+    /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="specification"/> is null.</exception>
@@ -886,7 +897,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity.</returns>
@@ -902,7 +913,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity.</returns>
@@ -947,7 +958,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Asynchronously gets the only entity that matches the specification.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -962,7 +974,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Asynchronously gets the projection of the only entity that matches the specification.
     /// </summary>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
-    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="specification">
+    /// The projecting specification. Its order is used only to place its window.
+    /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The projection of the only matching entity.</returns>
@@ -978,7 +992,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -998,7 +1012,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -1440,8 +1454,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TValue">The type of the value.</typeparam>
     /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order and projection
-    /// are not used.
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window, and its projection is not used.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The largest value.</returns>
@@ -1473,8 +1487,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <inheritdoc cref="Max{TValue}(Expression{Func{TEntity, TValue}}, Specification{TEntity}, ReadOptions)" />
     /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order and projection
-    /// are not used.
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window, and its projection is not used.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -1508,8 +1522,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TValue">The type of the value.</typeparam>
     /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order and projection
-    /// are not used.
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window, and its projection is not used.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The smallest value.</returns>
@@ -1541,8 +1555,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <inheritdoc cref="Min{TValue}(Expression{Func{TEntity, TValue}}, Specification{TEntity}, ReadOptions)" />
     /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order and projection
-    /// are not used.
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window, and its projection is not used.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -1695,8 +1709,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <summary>
     /// Gets the slice of the entities that match the specification after <paramref name="after"/>, in the
     /// specification's order with <c>Id</c> appended as the final tie-breaker (keyset paging). Unlike offset
-    /// paging, it reads at the same speed however deep it goes, and rows written between reads don't make it skip or
-    /// repeat rows.
+    /// paging, it reads at the same speed however deep it goes, and rows added or removed between reads don't make
+    /// it skip or repeat rows. That holds while the sort-key values of the rows stay the same: a row whose sort key
+    /// changes between reads can be skipped or read twice.
     /// </summary>
     /// <remarks>
     /// Pass <see cref="Slice{T}.Next"/> of one slice as <paramref name="after"/> to read the next. The sort keys must

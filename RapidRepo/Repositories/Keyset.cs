@@ -15,8 +15,6 @@ namespace RapidRepo.Repositories;
 /// <typeparam name="TEntity">The type of the items read.</typeparam>
 internal sealed class Keyset<TEntity>
 {
-    private static readonly NullabilityInfoContext Nullability = new();
-
     private static readonly MethodInfo StringCompare =
         typeof(string).GetMethod(nameof(string.Compare), [typeof(string), typeof(string)])!;
 
@@ -82,7 +80,7 @@ internal sealed class Keyset<TEntity>
         {
             Expression term = Beyond(members[i], values[i], Keys[i].Descending);
             for (var j = i - 1; j >= 0; j--)
-                term = Expression.AndAlso(Expression.Equal(members[j], values[j]), term);
+                term = Expression.AndAlso(Same(members[j], values[j]), term);
 
             filter = filter is null ? term : Expression.OrElse(filter, term);
         }
@@ -139,7 +137,9 @@ internal sealed class Keyset<TEntity>
         if (type.IsValueType)
             return Nullable.GetUnderlyingType(type) is null;
 
-        var info = member is PropertyInfo property ? Nullability.Create(property) : Nullability.Create((FieldInfo)member);
+        // NullabilityInfoContext isn't thread-safe, so each check gets its own.
+        var nullability = new NullabilityInfoContext();
+        var info = member is PropertyInfo property ? nullability.Create(property) : nullability.Create((FieldInfo)member);
 
         return info.ReadState == NullabilityState.NotNull;
     }
@@ -153,6 +153,18 @@ internal sealed class Keyset<TEntity>
         var (left, right) = Comparable(member, value);
 
         return descending ? Expression.LessThan(left, right) : Expression.GreaterThan(left, right);
+    }
+
+    /// <summary>
+    /// The comparison that ties a row with the cursor value on one key. It uses the same comparison as
+    /// <see cref="Beyond"/>, so a value the ordering ties, such as a string equal under the culture's rules but not
+    /// ordinally, ties here too and the later keys decide.
+    /// </summary>
+    private static BinaryExpression Same(Expression member, Expression value)
+    {
+        var (left, right) = Comparable(member, value);
+
+        return Expression.Equal(left, right);
     }
 
     /// <summary>
