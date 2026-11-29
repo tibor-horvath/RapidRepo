@@ -333,19 +333,3 @@ A context without tenant entities always passes, without any other work.
 ### Finding entities added in the same unit of work
 
 `DeleteById`, `RestoreById` and `HardDeleteById` also find an entity that was added but not yet committed, as long as its key is already final. Like `DbSet.Find`, they check the change tracker without running `DetectChanges` first, so their cost doesn't grow with the number of tracked entities. An entity that is reachable only through a navigation of a tracked entity, and that the tracker has not detected yet, is not found. Add it with `Add` to make it findable.
-
----
-
-## 8.x names
-
-The 8.x class names still compile as obsolete subclasses, reporting warning `RRMIG001`, and will be removed in 10.0:
-
-| 8.x | 9.0 |
-|---|---|
-| `BaseRepository<,>`, `Repository<,>` | `EfRepository<,>` |
-| `Repository<,,>` | `EfRepository<,,>` |
-| `ReadOnlyRepository<,>` | `EfReadOnlyRepository<,>` |
-| `WriteRepository<,>`, `BaseWriteRepository<,>` | `EfWriteRepository<,>` |
-| `UnitOfWork<>` | `EfUnitOfWork<>` |
-
-See the [migration guide](../migration/8.x-to-9.0.md).

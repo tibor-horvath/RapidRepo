@@ -33,7 +33,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(AppDbContext))]
-            public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(AppDbContext db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
             }
@@ -77,7 +77,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(AppDbContext))]
-            public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(AppDbContext db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
             }
@@ -118,7 +118,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(AppDbContext))]
-            public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(AppDbContext db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
             }
@@ -162,7 +162,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(AppDbContext))]
-            public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(AppDbContext db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
             }
@@ -192,7 +192,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(AppDbContext))]
-            public class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(AppDbContext db) : base(db, System.Guid.Empty) { }
             }
@@ -218,7 +218,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(NotADbContext))]
-            public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(System.IServiceProvider sp) : base(null!, System.Guid.Empty, sp) { }
             }
@@ -252,7 +252,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(AppDbContext))]
-            public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(AppDbContext db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
             }
@@ -297,7 +297,7 @@ public class UnitOfWorkGeneratorTests
                 public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
                 [GenerateUnitOfWork(typeof(AppDbContext), ExcludeNamespaces = new[] { "MyApp.Data.Excluded" })]
-                public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+                public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
                 {
                     public AppUnitOfWork(System.IServiceProvider sp) : base(null!, System.Guid.Empty, sp) { }
                 }
@@ -343,7 +343,7 @@ public class UnitOfWorkGeneratorTests
                 public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
                 [GenerateUnitOfWork(typeof(AppDbContext), ExcludeNamespaces = new[] { "MyApp.Data.Excluded" })]
-                public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+                public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
                 {
                     public AppUnitOfWork(System.IServiceProvider sp) : base(null!, System.Guid.Empty, sp) { }
                 }
@@ -380,7 +380,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(AppDbContext), RepositoriesInterfaceName = "ICustomName")]
-            public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(AppDbContext db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
             }
@@ -419,7 +419,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(AppDbContext), typeof(LegacyDbContext))]
-            public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(AppDbContext db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
             }
@@ -455,7 +455,7 @@ public class UnitOfWorkGeneratorTests
             public interface IAppUoW : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(AppDbContext))]
-            public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoW
+            public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoW
             {
                 public AppUnitOfWork(AppDbContext db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
             }
@@ -493,7 +493,7 @@ public class UnitOfWorkGeneratorTests
                 public interface IAppUoWA : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
                 [GenerateUnitOfWork(typeof(AppDbContextA))]
-                public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoWA
+                public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoWA
                 {
                     public AppUnitOfWork(AppDbContextA db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
                 }
@@ -511,7 +511,7 @@ public class UnitOfWorkGeneratorTests
                 public interface IAppUoWB : RapidRepo.UnitOfWork.IUnitOfWork<System.Guid> { }
 
                 [GenerateUnitOfWork(typeof(AppDbContextB))]
-                public partial class AppUnitOfWork : UnitOfWork<System.Guid>, IAppUoWB
+                public partial class AppUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IAppUoWB
                 {
                     public AppUnitOfWork(AppDbContextB db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
                 }

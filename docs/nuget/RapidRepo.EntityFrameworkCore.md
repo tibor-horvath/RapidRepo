@@ -59,9 +59,7 @@ var products = await repo.GetAllAsync(
 - `ModelConfigurationBuilder.AddConcurrencyTokens()`: marks `IVersionedEntity.Version` as a concurrency token, for optimistic concurrency.
 - `UseEntityFrameworkCore<TContext>()` / `UseEntityFrameworkCore()`: the provider for `AddRapidRepo`. It registers the `DbContext` forwarder and generic repositories per `DbSet`.
 
-The 8.x names (`Repository<,>`, `BaseRepository<,>`, `ReadOnlyRepository<,>`, `WriteRepository<,>`, `UnitOfWork<>`) still compile but are obsolete (`RRMIG001`) and will be removed in 10.0.
-
-10.0 removed the read overloads that took an `orderBy`, or a `selector` with a `condition`, and `EfReadOptions.OrderBy`, in favour of specifications. See [Migrating from 9.x to 10.0](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/migration/9.x-to-10.0.md).
+10.0 removed the read overloads that took an `orderBy`, or a `selector` with a `condition`, and `EfReadOptions.OrderBy`, in favour of specifications, and the obsolete 8.x class names such as `Repository<,>` and `UnitOfWork<>`. See [Migrating from 9.x to 10.0](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/migration/9.x-to-10.0.md).
 
 ## Documentation
 
