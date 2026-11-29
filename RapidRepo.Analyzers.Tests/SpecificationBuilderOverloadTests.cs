@@ -101,12 +101,21 @@ public class SpecificationBuilderOverloadTests
         FirstParameterOfTheBoundOverload(call).Should().Be(parameter);
     }
 
-    [Fact]
-    public void AnEntityMemberNamedLikeABuilderMethod_IsAmbiguous()
+    [Theory]
+    [InlineData("archives.GetAll(a => a.All());")]
+    [InlineData("repo.GetAll(e => default);")]
+    [InlineData("concrete.GetAll(e => default);")]
+    public void ALambdaBodyThatFitsBothConditionAndBuilder_IsAmbiguous(string call)
     {
-        var (_, errors) = Compile("archives.GetAll(a => a.All());");
+        var (_, errors) = Compile(call);
 
         errors.Should().ContainSingle().Which.Id.Should().Be("CS0121", "both the condition and the builder lambda bind");
+    }
+
+    [Fact]
+    public void NamingTheConditionParameter_ResolvesADefaultBody()
+    {
+        FirstParameterOfTheBoundOverload("repo.GetAll(condition: e => default);").Should().Be(Condition);
     }
 
     [Fact]

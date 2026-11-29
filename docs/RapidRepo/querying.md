@@ -37,7 +37,7 @@ var summaries = await unitOfWork.Products.GetAllPagedAsync(
 
 The builder only starts the specification, with `Where`, `OrderBy`, `OrderByDescending` or `All()`; the rest of the chain (`And`, `Or`, `ThenBy`, `Select`, …) is the ordinary `Specification<TEntity>` API. The lambda runs once per read, and the provider receives a plain specification, so both forms translate the same way. Named specifications don't need it, since `new ActiveProductsIn(categoryId)` already fixes the type.
 
-`GetAll(p => p.IsActive)` and `GetAll(spec => spec.Where(...))` are both single-lambda calls; the compiler picks the overload whose lambda body compiles. That is ambiguous (`CS0121`) only when the entity itself has a member called `Where`, `OrderBy`, `OrderByDescending` or `All` that fits the call and returns `bool`. For such an entity, name the parameter (`GetAll(condition: a => a.All())`), type the lambda (`(SpecificationBuilder<Archive> spec) => spec.All()`), or pass `Specification<Archive>.Where(...)`.
+`GetAll(p => p.IsActive)` and `GetAll(spec => spec.Where(...))` are both single-lambda calls; the compiler picks the overload whose lambda body compiles. That is ambiguous (`CS0121`) only when the body fits both: when the entity itself has a member called `Where`, `OrderBy`, `OrderByDescending` or `All` that fits the call and returns `bool`, or when the body is just `default`, as in `GetAll(p => default)`. For such a call, name the parameter (`GetAll(condition: a => a.All())`, `GetAll(condition: p => default)`), type the lambda (`(SpecificationBuilder<Archive> spec) => spec.All()`), or pass `Specification<Archive>.Where(...)`.
 
 ### Naming and reusing a query
 
