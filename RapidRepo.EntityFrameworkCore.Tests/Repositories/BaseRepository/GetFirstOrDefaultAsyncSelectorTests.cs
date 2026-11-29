@@ -58,7 +58,7 @@ public class GetFirstOrDefaultAsyncSelectorTests : BaseWriteRepositoryTest
         DetachAllEntities();
 
         // Act
-        var result = await _sut.GetFirstOrDefaultAsync(e => new { e.FirstName, e.LastName }, x => x.FirstName == "Jack");
+        var result = await _sut.GetFirstOrDefaultAsync(spec => spec.Where(x => x.FirstName == "Jack").Select(e => new { e.FirstName, e.LastName }));
 
         // Assert
         result.Should().BeNull();

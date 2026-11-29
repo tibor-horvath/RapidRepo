@@ -62,7 +62,7 @@ public interface IProductRepository : IRepository<Product, long>
 public class ProductRepository(AppDbContext context) : EfRepository<Product, long>(context), IProductRepository
 {
     public Task<IEnumerable<Product>> GetByCategoryAsync(long categoryId)
-        => GetAllAsync(p => p.CategoryId == categoryId, SortOrder<Product>.By(p => p.Name));
+        => GetAllAsync(spec => spec.Where(p => p.CategoryId == categoryId).OrderBy(p => p.Name));
 }
 ```
 
@@ -125,7 +125,6 @@ Every read takes a `ReadOptions`. Pass an `EfReadOptions<TEntity>` for the EF Co
 | `Track` | `true` | Whether returned entities are tracked. Projections, counts and existence checks are never tracked |
 | `SplitQuery` | `false` | Load collection includes through [split queries](https://learn.microsoft.com/ef/core/querying/single-split-queries) |
 | `IgnoreAllQueryFilters` | `false` | Bypass every global query filter, not only soft delete. The tenant filter stays and lifts itself only in a host scope; see [Tenant query filters](#tenant-query-filters) |
-| `OrderBy` | `null` | **Deprecated (`RRMIG002`), removed in 10.0.** An ordering applied to the query directly. Order with the [specification](../RapidRepo/querying.md#specifications) instead. A specification read that sets both throws `ArgumentException`; other reads still let `OrderBy` win |
 
 ```csharp
 var products = await repo.GetAllAsync(
@@ -156,7 +155,7 @@ public class ProductRepository(AppDbContext context) : EfRepository<Product, lon
 }
 ```
 
-It applies the specification's criteria and order but not a projection. The older `BuildQuery(condition, orderBy, options)` is deprecated (`RRMIG002`) and removed in 10.0.
+It applies the specification's criteria and order but not a projection. `BuildQuery(specification: null)` reads every entity, unordered.
 
 To expose free-form LINQ to callers, implement `IEfRepository<TEntity, TKey>` (or `IEfReadOnlyRepository<TEntity, TKey>`) to expose `Query(options)`, an `IQueryable<TEntity>` with the read options applied, for free-form LINQ:
 
@@ -180,7 +179,7 @@ public class ProductRepository(AppDbContext context) : EfRepository<Product, lon
 
 Deriving from `IEfRepository<,>` ties the interface to EF Core. Keep interfaces on the neutral `IRepository<,>` when they do not need it, and use the protected `BuildQuery(specification, options)` inside the class instead; it applies the same pipeline and stays an implementation detail.
 
-`Query()` is also the place for orderings a `SortOrder` cannot express, which used to need `EfReadOptions.OrderBy`.
+`Query()` and `BuildQuery` are also the place for orderings a `SortOrder` cannot express, which 9.x expressed with the removed `EfReadOptions.OrderBy`.
 
 ---
 

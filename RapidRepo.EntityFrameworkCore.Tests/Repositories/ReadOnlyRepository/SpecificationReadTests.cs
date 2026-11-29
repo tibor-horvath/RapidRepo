@@ -61,39 +61,6 @@ public class SpecificationReadTests : BaseReadOnlyRepositoryTest
         turing.Manager!.LastName.Should().Be("Lovelace");
     }
 
-#pragma warning disable RRMIG002 // These tests cover the deprecated EfReadOptions.OrderBy.
-    [Fact]
-    public void OrderInBothTheSpecificationAndEfOrderBy_Throws()
-    {
-        Seed();
-        var options = new EfReadOptions<Employee> { OrderBy = q => q.OrderByDescending(e => e.LastName) };
-
-        Action[] reads =
-        [
-            () => _sut.GetAll(ByLastName, options),
-            () => _sut.GetFirst(ByLastName, options),
-            () => _sut.GetAllPaged(ByLastName, options: options),
-            () => _sut.Count(ByLastName, options),
-            () => _sut.GetAll(ByLastName.Select(e => new { e.LastName }), options),
-        ];
-
-        foreach (var read in reads)
-            read.Should().Throw<ArgumentException>().WithMessage("*EfReadOptions.OrderBy*");
-    }
-
-    [Fact]
-    public void EfOrderBy_AloneStillOrdersASpecificationRead()
-    {
-        Seed();
-        var options = new EfReadOptions<Employee> { OrderBy = q => q.OrderByDescending(e => e.LastName) };
-
-        _sut.GetAll(new Specification<Employee>(), options).Select(e => e.LastName)
-            .Should().Equal("Turing", "Lovelace", "Hopper");
-        _sut.GetAllPaged(new Specification<Employee>(), pageSize: 2, options: options).Results.Select(e => e.LastName)
-            .Should().Equal("Turing", "Lovelace");
-    }
-#pragma warning restore RRMIG002
-
     [Fact]
     public void BuildQuery_AppliesTheSpecificationAndTheOptions()
     {

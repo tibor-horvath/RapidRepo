@@ -70,8 +70,7 @@ public class GetPagedSelectorTests : BaseReadOnlyRepositoryTest
 
         // Act
         var result = _sut.GetAllPaged(
-            e => new EmployeeSummary(e.FirstName, e.LastName),
-            condition: e => e.Salary == 2000,
+            spec => spec.Where(e => e.Salary == 2000).Select(e => new EmployeeSummary(e.FirstName, e.LastName)),
             pageIndex: 1,
             pageSize: 10);
 
@@ -85,6 +84,8 @@ public class GetPagedSelectorTests : BaseReadOnlyRepositoryTest
     public void GetAllPaged_WithSelector_ShouldThrowArgumentNullException_WhenSelectorIsNull()
     {
         Action act = () => _sut.GetAllPaged<EmployeeSummary>(selector: null!);
+        var asyncRead = _sut.GetAllPagedAsync<EmployeeSummary>(selector: null!);
+        asyncRead.IsFaulted.Should().BeTrue("the async read reports a null selector through its task");
 
         act.Should().Throw<ArgumentNullException>();
     }

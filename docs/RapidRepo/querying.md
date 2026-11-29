@@ -20,7 +20,7 @@ var count = await unitOfWork.Products.CountAsync(expensive);
 
 Criteria are expression trees, which is what lets each provider translate them for its store. *How* to read (soft delete, and provider hints such as tracking and includes) stays in `ReadOptions`, and paging stays a method argument, so the same specification works for every read.
 
-A simple filter doesn't need one: condition-only calls such as `GetAll(p => p.IsActive)` or `Count(p => p.IsActive)` stay. Anything with an order or a projection uses a specification.
+A simple filter doesn't need one: condition-only calls such as `GetAll(p => p.IsActive)`, `Count(p => p.IsActive)` or `GetAllPaged(p => p.IsActive, pageIndex: 2)` take the condition directly, and `GetAll()` reads every entity. Anything with an order, and any projection that also filters, uses a specification.
 
 ### Letting the repository supply the entity type
 
@@ -80,13 +80,13 @@ var summaries = await unitOfWork.Products.GetAllAsync(
         .OrderBy(p => p.Name)
         .Select(p => new ProductSummary(p.Id, p.Name, p.Price)));
 
-// Scalars: through GetById / GetByIds directly ...
+// Scalars work too.
+IEnumerable<long> ids = await unitOfWork.Products.GetAllAsync(
+    spec => spec.Where(p => p.IsActive).Select(p => p.Id));
 string? name = await unitOfWork.Products.GetByIdAsync(id, selector: p => p.Name);
-
-// ... or through an anonymous type in a specification (9.x requires a reference type there).
-var ids = (await unitOfWork.Products.GetAllAsync(spec => spec.All().Select(p => new { p.Id })))
-    .Select(x => x.Id);
 ```
+
+A projection of every entity can also pass the selector alone, `GetAll(p => new { p.Id, p.Name })`. That shorthand requires a reference-type result, so that `GetAll(p => p.IsActive)` always means a condition; for scalars, use a specification as above.
 
 Call `Select` last: `And`, `Or`, `OrderBy` and `ThenBy` keep the projection, but the `&`, `|` and `!` operators don't. Projections are never tracked by the provider.
 
@@ -174,4 +174,4 @@ To record the user in the audit fields, see [Auditing](auditing.md#the-current-u
 
 ## Moving from `orderBy` and `selector` arguments
 
-The read overloads that take an `orderBy`, or a `selector` together with a `condition`, are deprecated and report warning `RRMIG002`; RapidRepo 10.0 removes them. Condition-only calls don't warn. See [Migrating from 9.x to 10.0](../migration/9.x-to-10.0.md).
+RapidRepo 10.0 removed the read overloads that took an `orderBy`, or a `selector` together with a `condition`. See [Migrating from 9.x to 10.0](../migration/9.x-to-10.0.md) for the rewrite of each call.

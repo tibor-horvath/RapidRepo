@@ -45,7 +45,7 @@ public abstract class CrudConformanceTests<TStore> : ConformanceTests<TStore>
         await session.Notes().AddRangeAsync([new Note { Title = "Async 2" }]);
         await session.UnitOfWork.CommitAsync();
 
-        var titles = await InNewSession(s => s.Notes().GetAllAsync(n => n.Title, orderBy: null));
+        var titles = await InNewSession(s => s.Notes().GetAllAsync(n => n.Title));
         titles.Should().BeEquivalentTo(["Async", "Async 2"]);
     }
 

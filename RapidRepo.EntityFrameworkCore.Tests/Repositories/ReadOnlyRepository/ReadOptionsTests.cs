@@ -29,7 +29,7 @@ public class ReadOptionsTests : BaseReadOnlyRepositoryTest
         Seed();
 
         // Ada and Alan tie on the first key, so the second key decides between them.
-        var result = _sut.GetAll(orderBy: SortOrder<Employee>.By(e => e.FirstName.Substring(0, 1)).ThenByDescending(e => e.LastName));
+        var result = _sut.GetAll(spec => spec.OrderBy(e => e.FirstName.Substring(0, 1)).ThenByDescending(e => e.LastName));
 
         result.Select(e => e.LastName).Should().Equal("Turing", "Lovelace", "Hopper");
     }
@@ -39,7 +39,7 @@ public class ReadOptionsTests : BaseReadOnlyRepositoryTest
     {
         Seed();
 
-        var result = _sut.GetFirst(orderBy: SortOrder<Employee>.ByDescending(e => e.LastName));
+        var result = _sut.GetFirst(spec => spec.OrderByDescending(e => e.LastName));
 
         result.LastName.Should().Be("Turing");
     }
@@ -49,22 +49,10 @@ public class ReadOptionsTests : BaseReadOnlyRepositoryTest
     {
         Seed();
 
-        var result = _sut.GetAllPaged(orderBy: SortOrder<Employee>.By(e => e.LastName), pageIndex: 2, pageSize: 2);
+        var result = _sut.GetAllPaged(spec => spec.OrderBy(e => e.LastName), pageIndex: 2, pageSize: 2);
 
         result.TotalCount.Should().Be(3);
         result.Results.Select(e => e.LastName).Should().Equal("Turing");
-    }
-
-    [Fact]
-    public void GetAll_EfOrderBy_OverridesSortOrder()
-    {
-        Seed();
-
-        var result = _sut.GetAll(
-            orderBy: SortOrder<Employee>.By(e => e.LastName),
-            options: new EfReadOptions<Employee> { OrderBy = q => q.OrderByDescending(e => e.LastName) });
-
-        result.Select(e => e.LastName).Should().Equal("Turing", "Lovelace", "Hopper");
     }
 
     [Fact]

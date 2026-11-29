@@ -18,7 +18,7 @@ RapidRepo is a repository and Unit of Work implementation for .NET applications.
 ```csharp
 // Filter, sort and page in one call
 Paged<Product> page = await uow.Products.GetAllPagedAsync(
-    p => p.Price > 10, SortOrder<Product>.By(p => p.Name), pageIndex: 1, pageSize: 20);
+    spec => spec.Where(p => p.Price > 10).OrderBy(p => p.Name), pageIndex: 1, pageSize: 20);
 
 // Soft delete: sets DeletedAt instead of removing the row; reads skip it from now on
 uow.Products.Delete(product);

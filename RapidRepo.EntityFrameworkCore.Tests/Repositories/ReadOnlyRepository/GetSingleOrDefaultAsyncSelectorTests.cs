@@ -28,7 +28,7 @@ public class GetSingleOrDefaultAsyncSelectorTests : BaseReadOnlyRepositoryTest
         DetachAllEntities();
 
         // Act
-        var result = await _sut.GetSingleOrDefaultAsync(e => new { e.FirstName, e.LastName }, x => x.FirstName == "John");
+        var result = await _sut.GetSingleOrDefaultAsync(spec => spec.Where(x => x.FirstName == "John").Select(e => new { e.FirstName, e.LastName }));
 
         // Assert
         result.Should().BeEquivalentTo(new { employee1.FirstName, employee1.LastName });
@@ -58,7 +58,7 @@ public class GetSingleOrDefaultAsyncSelectorTests : BaseReadOnlyRepositoryTest
         DetachAllEntities();
 
         // Act
-        var result = await _sut.GetSingleOrDefaultAsync(e => new { e.FirstName, e.LastName }, x => x.FirstName == "Jack");
+        var result = await _sut.GetSingleOrDefaultAsync(spec => spec.Where(x => x.FirstName == "Jack").Select(e => new { e.FirstName, e.LastName }));
 
         // Assert
         result.Should().BeNull();

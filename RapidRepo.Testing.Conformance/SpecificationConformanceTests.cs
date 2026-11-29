@@ -233,14 +233,49 @@ public abstract class SpecificationConformanceTests<TStore> : ConformanceTests<T
     }
 
     [Fact]
-    public void ANullSpecification_Throws()
+    public async Task WithoutASpecification_ReadsEveryEntity()
     {
-        var read = () => InNewSession(s => s.Widgets().GetAll((Specification<Widget>)null!));
+        SeedRanked();
+        var session = OpenSession();
+
+        session.Widgets().GetAll().Should().HaveCount(5);
+        session.Widgets().GetAll((Specification<Widget>?)null).Should().HaveCount(5);
+        session.Widgets().Count().Should().Be(5);
+        session.Widgets().Any().Should().BeTrue();
+        session.Widgets().GetAllPaged(pageSize: 2).TotalCount.Should().Be(5);
+        (await session.Widgets().CountAsync()).Should().Be(5);
+        (await session.Widgets().GetAllAsync()).Should().HaveCount(5);
+    }
+
+    [Fact]
+    public void ANullProjectingSpecification_Throws()
+    {
+        var read = () => InNewSession(s => s.Widgets().GetAll((Specification<Widget, WidgetName>)null!));
 
         read.Should().Throw<ArgumentNullException>();
     }
 
-    /// <summary>A reference-type projection; 9.x specification projections require one.</summary>
+    [Fact]
+    public async Task ValueTypeProjections_ReturnTheSelectedScalars()
+    {
+        SeedRanked();
+        var session = OpenSession();
+        var ranks = Specification<Widget>.Where(w => w.Rank < 3).OrderBy(w => w.Name).Select(w => w.Rank);
+
+        session.Widgets().GetAll(ranks).Should().Equal(1, 1, 2, 2);
+        session.Widgets().GetFirst(ranks).Should().Be(1);
+        session.Widgets().GetSingle(Specification<Widget>.Where(w => w.Name == "Bravo").Select(w => w.Rank)).Should().Be(3);
+        session.Widgets().GetSingleOrDefault(Specification<Widget>.Where(w => w.Name == "Nope").Select(w => w.Rank))
+            .Should().Be(0, "a missing scalar projection reads as the default value");
+        session.Widgets().GetAllPaged(ranks, pageIndex: 2, pageSize: 3).Results.Should().Equal(2);
+        session.Widgets().GetAll(spec => spec.OrderByDescending(w => w.Rank).Select(w => w.Rank == 3))
+            .Should().Equal(true, false, false, false, false);
+        (await session.Widgets().GetAllAsync(spec => spec.Where(w => w.Rank == 1).OrderBy(w => w.Name).Select(w => w.Name.Length)))
+            .Should().Equal(5, 7);
+        (await session.Widgets().GetFirstOrDefaultAsync(ranks)).Should().Be(1);
+    }
+
+    /// <summary>A reference-type projection.</summary>
     public sealed record WidgetName(string Name);
 
     private sealed class RankAtMost(int rank) : Specification<Widget>(w => w.Rank <= rank, SortOrder<Widget>.By(w => w.Name));

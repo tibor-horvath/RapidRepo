@@ -8,7 +8,17 @@ The contracts below are provider-neutral. EF Core specifics, such as includes, t
 
 Every read has an async variant (`GetByIdAsync`, `GetAllAsync`, …) that also takes a `CancellationToken`.
 
-> **Specifications.** `Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged` also take a `Specification<TEntity>` in place of `condition` and `orderBy`; see [Specifications](querying.md#specifications). `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged` also take a `Specification<TEntity, TResult>` in place of `selector`, for a projection; `Any` and `Count` take no projection. Each of these reads also takes a lambda that builds the specification from a `SpecificationBuilder<TEntity>`, so the entity type comes from the repository: `Func<SpecificationBuilder<TEntity>, Specification<TEntity>>` on all of them, such as `GetAll(spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name))`, and `Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>>` on the projecting reads only; see [Letting the repository supply the entity type](querying.md#letting-the-repository-supply-the-entity-type). The overloads below that take an `orderBy`, or a `selector` together with a `condition`, are deprecated (`RRMIG002`) and removed in 10.0; see [Migrating from 9.x to 10.0](../migration/9.x-to-10.0.md).
+`Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged` each come in these forms:
+
+| First argument | Example | Use it for |
+|---|---|---|
+| none, or a `Specification<TEntity>?` | `GetAll()`, `GetAll(activeByName)` | every entity, or a reusable query |
+| a builder lambda | `GetAll(spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name))` | an inline query; the repository supplies the entity type |
+| a condition | `GetAll(p => p.IsActive)` | a filter without an order |
+| a `Specification<TEntity, TResult>`, or a builder lambda ending in `Select` | `GetAll(spec => spec.Where(p => p.IsActive).Select(p => p.Name))` | a projection; not on `Any` and `Count` |
+| a selector | `GetAll(p => new ProductSummary(p.Id, p.Name, p.Price))` | a projection of every entity; not on `Any` and `Count` |
+
+Anything ordered, and any projection that also filters, takes a specification. See [Specifications](querying.md#specifications) and [Letting the repository supply the entity type](querying.md#letting-the-repository-supply-the-entity-type). The 9.x overloads with an `orderBy`, or a `selector` together with a `condition`, were removed in 10.0; see [Migrating from 9.x to 10.0](../migration/9.x-to-10.0.md).
 
 ### GetById
 
@@ -35,32 +45,33 @@ IEnumerable<string> names = await unitOfWork.Products.GetByIdsAsync(ids, selecto
 
 ### GetAll
 
-Returns all entities matching the optional condition, in the optional sort order.
+Returns the entities that match, in the specification's order.
 
 ```csharp
 IEnumerable<Product> all = await unitOfWork.Products.GetAllAsync();
 
-IEnumerable<Product> active = await unitOfWork.Products.GetAllAsync(
-    condition: p => p.IsActive,
-    orderBy: SortOrder<Product>.By(p => p.Name));
+IEnumerable<Product> active = await unitOfWork.Products.GetAllAsync(p => p.IsActive);
+
+IEnumerable<Product> activeByName = await unitOfWork.Products.GetAllAsync(
+    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name));
 ```
 
 ### GetAllPaged
 
-Returns a `Paged<TEntity>` (namespace `RapidRepo.Dtos`), or a `Paged<TResult>` when a selector is supplied. The page index is 1-based. **`pageIndex` defaults to `1` and `pageSize` to `10`**, so a call without them returns only the first 10 rows.
+Returns a `Paged<TEntity>` (namespace `RapidRepo.Dtos`), or a `Paged<TResult>` for a projection. The page index is 1-based. **`pageIndex` defaults to `1` and `pageSize` to `10`**, so a call without them returns only the first 10 rows.
 
 ```csharp
 Paged<Product> page = await unitOfWork.Products.GetAllPagedAsync(
-    condition: p => p.IsActive,
-    orderBy: SortOrder<Product>.By(p => p.Name),
+    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name),
     pageIndex: 1,
     pageSize: 20);
 
 Paged<ProductSummary> summaries = await unitOfWork.Products.GetAllPagedAsync(
-    selector: p => new ProductSummary(p.Id, p.Name, p.Price),
-    condition: p => p.IsActive,
+    spec => spec.Where(p => p.IsActive).Select(p => new ProductSummary(p.Id, p.Name, p.Price)),
     pageIndex: 1,
     pageSize: 20);
+
+Paged<Product> activeById = await unitOfWork.Products.GetAllPagedAsync(p => p.IsActive, pageIndex: 2, pageSize: 20);
 ```
 
 **Without a sort order, paging orders by `Id`**, so every provider returns the same, stable pages.
@@ -75,23 +86,22 @@ Paged<ProductSummary> summaries = await unitOfWork.Products.GetAllPagedAsync(
 | `HasNext` | Whether a next page exists |
 | `HasPrevious` | Whether a previous page exists |
 
-`pageIndex` and `pageSize` must be at least 1; lower values throw `ArgumentOutOfRangeException`. `T` must be a reference type.
+`pageIndex` and `pageSize` must be at least 1; lower values throw `ArgumentOutOfRangeException`.
 
 ### GetFirst / GetFirstOrDefault
 
-`GetFirst` throws `InvalidOperationException` when nothing matches; `GetFirstOrDefault` returns `null`. Pass a sort order to decide which entity is first.
+`GetFirst` throws `InvalidOperationException` when nothing matches; `GetFirstOrDefault` returns `null`, or `default(TResult)` for a scalar projection, such as `0` for an `int`. Order the specification to decide which entity is first.
 
 ```csharp
 Product cheapest = await unitOfWork.Products.GetFirstAsync(
-    condition: p => p.Price > 10m,
-    orderBy: SortOrder<Product>.By(p => p.Price));
+    spec => spec.Where(p => p.Price > 10m).OrderBy(p => p.Price));
 
 Product? firstOrNull = await unitOfWork.Products.GetFirstOrDefaultAsync(p => p.Price > 10m);
 ```
 
 ### GetSingle / GetSingleOrDefault
 
-`GetSingle` throws when nothing, or more than one entity, matches. `GetSingleOrDefault` returns `null` when nothing matches and throws when more than one does.
+`GetSingle` throws when nothing, or more than one entity, matches. `GetSingleOrDefault` returns `null` when nothing matches, or `default(TResult)` for a scalar projection, and throws when more than one entity does. A specification's order is not used.
 
 ```csharp
 Product single = await unitOfWork.Products.GetSingleAsync(p => p.Sku == "ABC-123");
@@ -100,9 +110,12 @@ Product? singleOrNull = await unitOfWork.Products.GetSingleOrDefaultAsync(p => p
 
 ### ExistsById / Any / Count
 
+A specification's order is not used.
+
 ```csharp
 bool exists = await unitOfWork.Products.ExistsByIdAsync(id);
 bool any = await unitOfWork.Products.AnyAsync(p => p.Sku == "ABC-123");
+bool anyAtAll = await unitOfWork.Products.AnyAsync();
 int count = await unitOfWork.Products.CountAsync(p => p.IsActive);
 ```
 
@@ -112,21 +125,14 @@ int count = await unitOfWork.Products.CountAsync(p => p.IsActive);
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `condition` | `Expression<Func<TEntity, bool>>?` | `null` | Filter predicate |
-| `orderBy` | `SortOrder<TEntity>?` | `null` | Sort order |
+| `specification` | `Specification<TEntity>?` | `null` (every entity) | Criteria and order; `Specification<TEntity, TResult>` adds a projection and is required |
+| `build` | `Func<SpecificationBuilder<TEntity>, Specification<TEntity>>` | — | Builds the specification; the repository supplies the entity type. It must not return `null`; return `spec.All()` for every entity |
+| `condition` | `Expression<Func<TEntity, bool>>?` | — | Filter predicate; `null` matches every entity, except on `Any`, where it is required |
+| `selector` | `Expression<Func<TEntity, TResult>>` | — | Projection, on the selector overloads |
 | `options` | `ReadOptions?` | `null` (`ReadOptions.Default`) | Read options; providers accept their own subclass |
 | `pageIndex` / `pageSize` | `int` | `1` / `10` | Paging, on `GetAllPaged` only |
-| `selector` | `Expression<Func<TEntity, TResult>>` | — | Projection, on the selector overloads |
 
-Which methods take which parameters:
-
-| Methods | `condition` | `orderBy` | `options` |
-|---|---|---|---|
-| `GetAll`, `GetAllPaged`, `GetFirst*` | ✓ | ✓ | ✓ |
-| `GetSingle*` | ✓ | — | ✓ |
-| `GetById`, `GetByIds`, `ExistsById` | — | — | ✓ |
-| `Any` | required | — | ✓ |
-| `Count` | ✓ | — | ✓ |
+A call whose only arguments are `null` literals, such as `GetAll(null)`, matches several of these overloads and doesn't compile. Drop the argument (`GetAll()`) or name it (`GetAll(condition: null)`).
 
 ### `SortOrder<TEntity>`
 
@@ -151,17 +157,19 @@ var order = SortOrder<Product>.By(p => p.Category).ThenByDescending(p => p.Price
 
 A provider may accept a subclass with its own hints, for example `EfReadOptions<TEntity>`. A provider that receives another provider's options uses only the `ReadOptions` members and ignores the rest.
 
-### Selector overloads
+### Projections
 
-`GetAll`, `GetAllPaged`, `GetFirst*`, `GetSingle*`, `GetById` and `GetByIds` all have a `selector` overload that returns a projection instead of the entity. With Entity Framework Core the projection runs in the database, so only the selected columns are read; a provider that cannot translate selectors may load the matching rows and project them in memory (see [Writing a provider](providers.md#reads)):
+With Entity Framework Core a projection runs in the database, so only the selected columns are read; a provider that cannot translate selectors may load the matching rows and project them in memory (see [Writing a provider](providers.md#reads)):
 
 ```csharp
 IEnumerable<ProductSummary> summaries = await unitOfWork.Products.GetAllAsync(
-    selector: p => new ProductSummary(p.Id, p.Name, p.Price),
-    condition: p => p.IsActive);
+    spec => spec.Where(p => p.IsActive).Select(p => new ProductSummary(p.Id, p.Name, p.Price)));
+
+IEnumerable<decimal> prices = await unitOfWork.Products.GetAllAsync(
+    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Price).Select(p => p.Price));
 ```
 
-The projection overloads that also take a condition (`GetAll`, `GetAllPaged`, `GetFirst*`, `GetSingle*`) require `TResult` to be a reference type. Without that constraint, `GetFirstOrDefault(p => p.IsActive)` would be ambiguous between a condition and a `bool` projection. Project scalars through an anonymous type or a record, for example `p => new { p.Id }`. `GetById` and `GetByIds` projections may return scalars.
+Specification projections, and `GetById` and `GetByIds` projections, may return any type, scalars included. The selector overloads of the other reads (`GetAll(p => new { p.Id })`) require `TResult` to be a reference type, so that `GetAll(p => p.IsActive)` always means a condition, never a `bool` projection. For a scalar projection of every entity, use `GetAll(spec => spec.All().Select(p => p.Id))`.
 
 ---
 

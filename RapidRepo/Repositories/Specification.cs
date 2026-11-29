@@ -169,14 +169,10 @@ public class Specification<TEntity>
     /// Returns a specification that reads the same entities, in the same order, projected through
     /// <paramref name="selector"/>.
     /// </summary>
-    /// <typeparam name="TResult">
-    /// The type of the projection. In 9.x it must be a reference type, as for the projection overloads; project
-    /// scalars through an anonymous type, for example <c>Select(e =&gt; new { e.Id })</c>.
-    /// </typeparam>
+    /// <typeparam name="TResult">The type of the projection: any type, including scalars such as <c>Select(e =&gt; e.Id)</c>.</typeparam>
     /// <param name="selector">The projection.</param>
     /// <returns>The projecting specification.</returns>
-    public Specification<TEntity, TResult> Select<TResult>(Expression<Func<TEntity, TResult>> selector)
-        where TResult : class =>
+    public Specification<TEntity, TResult> Select<TResult>(Expression<Func<TEntity, TResult>> selector) =>
         new(selector, Criteria, Order);
 
     /// <summary>
@@ -281,12 +277,8 @@ public class Specification<TEntity>
 /// <c>Select</c> last.
 /// </remarks>
 /// <typeparam name="TEntity">The type of the entity being read.</typeparam>
-/// <typeparam name="TResult">
-/// The type of the projection. 9.x requires a reference type so these reads can share the existing projection
-/// overloads; 10.0 drops the constraint.
-/// </typeparam>
+/// <typeparam name="TResult">The type of the projection: any type, including scalars.</typeparam>
 public sealed class Specification<TEntity, TResult> : Specification<TEntity>
-    where TResult : class
 {
     /// <summary>
     /// Initializes a new projecting specification.

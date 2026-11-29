@@ -5,7 +5,6 @@
 /// </summary>
 /// <typeparam name="T">The type of items in the collection.</typeparam>
 public record Paged<T>
-    where T : class
 {
     /// <summary>
     /// Gets or sets the list of results.

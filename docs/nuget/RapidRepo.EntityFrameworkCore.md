@@ -52,7 +52,7 @@ var products = await repo.GetAllAsync(
 - `EfRepository<TEntity, TId, TContext>`: the same, bound to a specific `DbContext` type.
 - `EfReadOnlyRepository<TEntity, TId>` / `EfWriteRepository<TEntity, TId>`: read-only and write-only bases.
 - `EfUnitOfWork<TUserKey>`: stamps audit fields and saves the `DbContext`. It never disposes the context.
-- `EfReadOptions<TEntity>`: includes, tracking, split queries, an `OrderBy` override, and bypassing all query filters.
+- `EfReadOptions<TEntity>`: includes, tracking, split queries, and bypassing all query filters.
 - `IEfRepository<TEntity, TId>` / `IEfReadOnlyRepository<TEntity, TId>`: the contracts plus `Query()`, which returns an `IQueryable<TEntity>`.
 - `ModelBuilder.AddSoftDeleteQueryFilters()`: excludes soft-deleted rows by default, as a named filter, so `ReadOptions.IncludeDeleted` bypasses soft delete only and leaves other named filters, such as a tenant filter, in force.
 - `ModelBuilder.AddTenantQueryFilters(this)` and `ITenantDbContext<TTenantKey>`: isolate `ITenantEntity` rows per tenant with a named `RapidRepo.Tenant` filter. `TenancyValidator` checks the model at startup, on first use, or in a test.
@@ -61,7 +61,7 @@ var products = await repo.GetAllAsync(
 
 The 8.x names (`Repository<,>`, `BaseRepository<,>`, `ReadOnlyRepository<,>`, `WriteRepository<,>`, `UnitOfWork<>`) still compile but are obsolete (`RRMIG001`) and will be removed in 10.0.
 
-The read overloads that take an `orderBy`, or a `selector` with a `condition`, and `EfReadOptions.OrderBy` are deprecated (`RRMIG002`) in favour of specifications, and will be removed in 10.0.
+10.0 removed the read overloads that took an `orderBy`, or a `selector` with a `condition`, and `EfReadOptions.OrderBy`, in favour of specifications. See [Migrating from 9.x to 10.0](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/migration/9.x-to-10.0.md).
 
 ## Documentation
 
