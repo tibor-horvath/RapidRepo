@@ -1,22 +1,14 @@
 # Multi-Tenancy
 
-Row-level tenant isolation: many tenants share one database and one schema, and every row of a tenant entity carries a `TenantId`. RapidRepo stamps it on insert, filters reads to the current tenant, and refuses commits that would touch another tenant's row. The rules are provider-neutral; each persistence provider documents how it filters (for EF Core, see [Tenant query filters](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#tenant-query-filters)).
+Row-level tenant isolation: many tenants share one database and one schema, and every row of a tenant entity carries a `TenantId`. RapidRepo stamps it on insert, filters reads to the current tenant, and refuses commits that would touch another tenant's row. When there is no tenant, it throws instead of returning everyone's data.
 
 Database-per-tenant and schema-per-tenant are out of scope. So is working out the tenant from the request: that is your `ICurrentTenantProvider`.
 
 ---
 
-## Design principles
+## Quick start
 
-1. **Fail closed.** No current tenant means an error, never unfiltered data. Cross-tenant access happens only inside an explicit scope.
-2. **Trust the database, not the caller.** The tenant of an existing row is read from the store, never taken from the entity instance the caller passed in.
-3. **Every write path is either guarded or documented as unguarded.** See [What is not guarded](#what-is-not-guarded).
-
----
-
-## Making an entity a tenant entity
-
-Implement `ITenantEntity<TTenantKey>`:
+**1. Mark the entity.** Leave `TenantId` unset; the unit of work stamps it.
 
 ```csharp
 using RapidRepo.Entities;              // BaseAuditableDeletableEntity
@@ -30,17 +22,7 @@ public class Invoice : BaseAuditableDeletableEntity<int, Guid>, ITenantEntity<Gu
 }
 ```
 
-The tenant key can be any type: a `Guid`, an `int`, or a `string` slug. Leave `TenantId` unset; the unit of work stamps it.
-
-**What "no tenant" means.** `null`, or the default value of a value-type key (`Guid.Empty`, `0`). C# can't express a nullable `TTenantKey?` for a generic value type, so the default value doubles as "none". Don't use it as a real tenant. An empty string is never a tenant: a tenant provider that returns one, or an entity added with one, is an error.
-
-In an inheritance hierarchy, implement the interface on the root type, as for [soft delete](soft-delete.md#inheritance).
-
----
-
-## The current tenant
-
-Implement `ICurrentTenantProvider<TTenantKey>` and register it with `AddRapidRepo`:
+**2. Say where the tenant comes from.**
 
 ```csharp
 using RapidRepo.Tenancy;   // ICurrentTenantProvider<TTenantKey>
@@ -50,7 +32,28 @@ public sealed class ClaimsTenantProvider(IHttpContextAccessor http) : ICurrentTe
     public Guid GetCurrentTenantId() =>
         Guid.TryParse(http.HttpContext?.User.FindFirst("tenant_id")?.Value, out var id) ? id : Guid.Empty;
 }
+```
 
+**3. Let the context filter by tenant.** With EF Core:
+
+```csharp
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentTenantProvider<Guid> tenants)
+    : DbContext(options), ITenantDbContext<Guid>
+{
+    public Guid CurrentTenantId => tenants.GetCurrentTenantId();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // ... entity configuration ...
+        modelBuilder.AddSoftDeleteQueryFilters();
+        modelBuilder.AddTenantQueryFilters(this);
+    }
+}
+```
+
+**4. Register it.**
+
+```csharp
 builder.Services.AddRapidRepo(options =>
 {
     options.UseEntityFrameworkCore<AppDbContext>();
@@ -59,7 +62,23 @@ builder.Services.AddRapidRepo(options =>
 });
 ```
 
-The tenant provider is asked on every read and once per commit, but never while a [tenant override](#acting-as-one-tenant) is open. With EF Core, the context also implements `ITenantDbContext<TTenantKey>` and delegates to the tenant provider; see [EF Core](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#tenant-query-filters).
+Reads of `Invoice` now return only the current tenant's rows, new invoices get the current tenant, and a commit that would touch another tenant's row throws `TenantViolationException`. The app also refuses to start if the model is misconfigured; see [Validation](#validation).
+
+Two things to do next:
+
+- **Code without a request**, such as background jobs, seeding and migrations, has no tenant and throws until you open a [scope](#scopes).
+- **Map `TenantViolationException`** to HTTP 404 (or 403). Retrying doesn't help. See [Recipes — Mapping RapidRepo exceptions](recipes.md#mapping-rapidrepo-exceptions-to-http-responses).
+
+---
+
+## The current tenant
+
+- The tenant provider is asked on every read and once per commit, but never while a [tenant override](#acting-as-one-tenant) is open.
+- **"No tenant"** is `null`, or the default value of a value-type key (`Guid.Empty`, `0`). C# can't express a nullable `TTenantKey?` for a generic value type, so the default value doubles as "none". Don't use it as a real tenant.
+- An empty string is never a tenant: a tenant provider that returns one, or an entity added with one, is an error.
+- The tenant key can be any type: a `Guid`, an `int`, or a `string` slug.
+
+With EF Core, the context delegates to the tenant provider through `ITenantDbContext<TTenantKey>`; see [EF Core — Tenant query filters](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#tenant-query-filters).
 
 ---
 
@@ -68,9 +87,8 @@ The tenant provider is asked on every read and once per commit, but never while 
 ### Reads
 
 - Reads of tenant entities return only the current tenant's rows.
-- With no current tenant (and no scope), reading a tenant entity throws a `TenantViolationException` instead of returning unfiltered rows.
-- `ReadOptions.IncludeDeleted` lifts only the soft-delete filter, never the tenant filter.
-- With EF Core, `EfReadOptions.IgnoreAllQueryFilters` lifts every filter except the tenant filter, on the root entity, on every tenant entity the query reaches through navigations, and on tenant sets joined into the query. The tenant filter lifts itself only while the query *runs* inside a host scope, so a query built in a host scope (for example by `Query()`) and run after it is filtered by tenant again. On a tenant entity, `IgnoreAllQueryFilters` outside a host scope throws.
+- With no current tenant (and no scope), reading a tenant entity throws `TenantViolationException` instead of returning unfiltered rows.
+- `ReadOptions.IncludeDeleted` lifts only the soft-delete filter, never the tenant filter. With EF Core, `IgnoreAllQueryFilters` doesn't lift it either; see [EF Core — Tenant query filters](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#tenant-query-filters).
 - Lookups by id for writes (`DeleteById`, `RestoreById`, `HardDeleteById`) go through the tenant filter, so another tenant's id behaves like a missing id.
 
 ### Commits
@@ -82,17 +100,27 @@ The current tenant is resolved once per commit. Every tenant entity in the commi
 | Added | An unset `TenantId` gets the current tenant. A `TenantId` set to a different tenant throws. |
 | Updated, soft-deleted, restored, hard-deleted | The tenant **stored in the database** must be the current tenant. Otherwise the commit throws. |
 | `TenantId` changed | Throws: a row cannot move between tenants through the repository. |
-| A foreign key set on add, or changed by an update, points at another tenant's row | Throws. This applies to any entity, including link tables that aren't tenant entities themselves. See [Relationships](#relationships). |
+| A foreign key set on add, or changed by an update, points at another tenant's row | Throws, for any entity. See [Relationships](#relationships). |
 | No current tenant, no scope | Throws `TenantViolationException`. |
 | Inside a host scope | The rules are skipped. An added entity must have its `TenantId` set. |
 
-A commit that breaks a rule writes nothing.
+A commit that breaks a rule writes nothing. Checking the *stored* tenant is what stops a forged request body; see [Why commits check the stored tenant](#why-commits-check-the-stored-tenant).
 
-**Why the stored tenant.** `Update(entity)` accepts an instance the repository never loaded, such as one built from a request body. Its `TenantId` proves nothing: a caller of tenant B can send `{ Id: <tenant A's id>, TenantId: B }`. So before writing, the unit of work reads the stored `TenantId` of every updated or deleted tenant entity, with one query per entity type, and compares that. This check is always on.
+### Relationships
 
-**The check holds until the write.** With EF Core, `AddTenantQueryFilters` maps `TenantId` as a concurrency token, so each `UPDATE` and `DELETE` of a tenant entity also matches `WHERE TenantId = <the tenant just checked>`; in a host scope, the tenant stored in the row when the commit starts. If another writer moves the row to another tenant between the check and the write, nothing is written and EF Core throws a `DbUpdateConcurrencyException`, as for a row that no longer exists. This works for entities without a `Version` too, and needs no schema change.
+A commit refuses a foreign key that points at another tenant's row. Without it, a request body such as `{ "invoiceId": 42 }` could link the caller's row to another tenant's invoice: the database would accept it, because the invoice exists.
 
-`TenantViolationException` is not a concurrency conflict, and retrying doesn't help. Map it to HTTP 403 or 404.
+The error doesn't say whether the referenced row exists, so map it to the same response as a missing reference (usually 400 or 404). To have the database enforce the rule as well, including for writes that bypass RapidRepo, put `TenantId` in the foreign key:
+
+```csharp
+modelBuilder.Entity<Invoice>().HasAlternateKey(i => new { i.TenantId, i.Id });
+modelBuilder.Entity<InvoiceLine>()
+    .HasOne<Invoice>().WithMany()
+    .HasForeignKey(l => new { l.TenantId, l.InvoiceId })
+    .HasPrincipalKey(i => new { i.TenantId, i.Id });
+```
+
+What the check covers and skips, and what it costs, is under [Relationship check details](#relationship-check-details).
 
 ---
 
@@ -118,7 +146,7 @@ public sealed class InvoiceReminderJob(ITenantScope<Guid> tenantScope, IAppUnitO
 }
 ```
 
-An override takes precedence over the tenant provider and narrows access to a single tenant. While it is open the tenant provider is not asked at all, so a tenant provider that reads the current request (a claim, a header) may assume there is one.
+An override takes precedence over the tenant provider, which isn't asked at all while it is open. A tenant provider that reads the current request may therefore assume there is one. For a job over many tenants, see [Recipes — A nightly job over every tenant](recipes.md#a-nightly-job-over-every-tenant).
 
 ### Acting across tenants
 
@@ -127,7 +155,7 @@ using RapidRepo.Tenancy.Host;   // ITenantHostScope
 
 public sealed class TenantReportJob(ITenantHostScope hostScope, IAppUnitOfWork unitOfWork)
 {
-    public async Task<int> CountInvoicesAsync()
+    public async Task<long> CountInvoicesAsync()
     {
         using (hostScope.BeginHostScope())
         {
@@ -138,11 +166,7 @@ public sealed class TenantReportJob(ITenantHostScope hostScope, IAppUnitOfWork u
 }
 ```
 
-`ITenantHostScope` lives in its own namespace, `RapidRepo.Tenancy.Host`, so request-handling code can be kept from using it with an analyzer or an architecture test. Every host scope:
-
-- is logged at Information level with its caller (file, member, line),
-- tags the current `Activity` with `rapidrepo.tenant.host_scope = true`, so host access shows up in traces,
-- is checked against an `ITenantHostScopePolicy`, if you register one. Without one, host scopes are allowed.
+Every host scope is logged at Information level with its caller (file, member, line), and tags the current `Activity` with `rapidrepo.tenant.host_scope = true`, so host access shows up in traces. To restrict host scopes, register an `ITenantHostScopePolicy`; without one, they are allowed:
 
 ```csharp
 // Deny host scopes inside HTTP requests.
@@ -156,33 +180,26 @@ builder.Services.AddSingleton<ITenantHostScopePolicy, NoHostScopeInRequests>();
 
 Without dependency injection, create the scopes directly: `new TenantScope<Guid>()` and `new TenantHostScope(policy)`. These don't log.
 
-> **Coming from ABP?** ABP treats "no tenant" as the host and returns host-owned rows without an error. RapidRepo fails closed instead: "no tenant" is an error, and the host is only ever an explicit scope.
-
 ---
 
-## Relationships
+## Validation
 
-A commit refuses a foreign key that points at another tenant's row. Without it, a request body such as `{ "invoiceId": 42 }` could link the caller's row to another tenant's invoice: the database would accept it, because the invoice exists.
-
-The check covers:
-
-- every foreign key of an **added** entity, and every foreign key an **update** changes (an `Update` of an untracked instance changes them all);
-- entities that are not tenant entities themselves, such as a link table between two tenant entities. Without a current tenant, a commit that sets such a reference throws, like any other tenant write;
-- rows of the other tenant that are soft-deleted.
-
-It skips references to rows added in the same commit, which get the current tenant anyway, foreign keys of a tenant entity that map its `TenantId` to the principal's `TenantId`, and everything inside a host scope. Only tenant-entity dependents are exempt: on an entity that is not a tenant entity, such as a link table, nothing stamps or checks `TenantId`, so a composite key does not keep the reference within the current tenant, and the commit still checks it. The error doesn't say whether the referenced row exists, so map it to the same response as a missing reference (usually 400 or 404).
-
-The check costs one query per referenced entity type, and only in commits that set or change such a reference. To have the database enforce the rule as well, including for writes that bypass RapidRepo, use the composite-key pattern on a tenant entity; the commit then skips the check for that key:
+A misconfiguration fails when the app starts, not the first time a code path touches an entity. When a tenant provider is configured, `AddRapidRepo` runs the persistence provider's tenancy validation (for EF Core, the [model checks](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#tenancy-validation)) in a hosted service, so `host.StartAsync()` fails. Apps without a host, and tests, call it themselves:
 
 ```csharp
-modelBuilder.Entity<Invoice>().HasAlternateKey(i => new { i.TenantId, i.Id });
-modelBuilder.Entity<InvoiceLine>()
-    .HasOne<Invoice>().WithMany()
-    .HasForeignKey(l => new { l.TenantId, l.InvoiceId })
-    .HasPrincipalKey(i => new { i.TenantId, i.Id });
+try
+{
+    serviceProvider.ValidateRapidRepoTenancy();
+}
+catch (RapidRepoConfigurationException exception)
+{
+    foreach (var problem in exception.Problems)   // every problem, not only the first
+        logger.LogCritical("{Problem}", problem);
+    throw;
+}
 ```
 
-The EF Core validation warns about every foreign key between tenant entities that doesn't map `TenantId` to the principal's `TenantId` (ownerships aside: an owned type always belongs to its owner's tenant). To make the warning an error, use `AddTenantQueryFilters(this, o => o.RequireTenantScopedForeignKeys = true)`.
+The validation also runs on first use, the first time a tenant entity of a model is read or committed. `options.ValidateTenancyOnStartup = false` turns off only the hosted service.
 
 ---
 
@@ -197,30 +214,49 @@ For enforcement that also covers these, add database row-level security (SQL Ser
 
 ---
 
-## Validation
+## Edge cases and details
 
-A misconfiguration fails when the app starts, not the first time a code path touches an entity. When a tenant provider is configured, `AddRapidRepo` runs the persistence provider's tenancy validation (for EF Core, the model checks) in a hosted service, so `host.StartAsync()` fails. Apps without a host, and tests, call:
+You can skip this section until one of these comes up.
 
-```csharp
-serviceProvider.ValidateRapidRepoTenancy();
-```
+### Design principles
 
-A failure throws one `RapidRepoConfigurationException` listing every problem, not only the first. Read its `Problems` in a test or a health check rather than parsing the message:
+1. **Fail closed.** No current tenant means an error, never unfiltered data. Cross-tenant access happens only inside an explicit scope.
+2. **Trust the database, not the caller.** The tenant of an existing row is read from the store, never taken from the entity instance the caller passed in.
+3. **Every write path is either guarded or documented as unguarded.** See [What is not guarded](#what-is-not-guarded).
 
-```csharp
-try
-{
-    serviceProvider.ValidateRapidRepoTenancy();
-}
-catch (RapidRepoConfigurationException exception)
-{
-    foreach (var problem in exception.Problems)
-        logger.LogCritical("{Problem}", problem);
-    throw;
-}
-```
+> **Coming from ABP?** ABP treats "no tenant" as the host and returns host-owned rows without an error. RapidRepo fails closed instead: "no tenant" is an error, and the host is only ever an explicit scope.
 
-The validation also runs on first use, the first time a tenant entity of a model is read or committed. `options.ValidateTenancyOnStartup = false` turns off only the hosted service. For the EF Core checks, see [Tenancy validation](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#tenancy-validation).
+### Why commits check the stored tenant
+
+`Update(entity)` accepts an instance the repository never loaded, such as one built from a request body. Its `TenantId` proves nothing: a caller of tenant B can send `{ Id: <tenant A's id>, TenantId: B }`. So before writing, the unit of work reads the stored `TenantId` of every updated or deleted tenant entity, with one query per entity type, and compares that. This check is always on.
+
+### The check holds until the write
+
+With EF Core, `AddTenantQueryFilters` maps `TenantId` as a concurrency token, so each `UPDATE` and `DELETE` of a tenant entity also matches `WHERE TenantId = <the tenant just checked>`; in a host scope, the tenant stored in the row when the commit starts. If another writer moves the row to another tenant between the check and the write, nothing is written and EF Core throws a `DbUpdateConcurrencyException`, as for a row that no longer exists. This works for entities without a `Version` too, and needs no schema change.
+
+### Relationship check details
+
+The check covers:
+
+- every foreign key of an **added** entity, and every foreign key an **update** changes (an `Update` of an untracked instance changes them all);
+- entities that are not tenant entities themselves, such as a link table between two tenant entities. Without a current tenant, a commit that sets such a reference throws, like any other tenant write;
+- rows of the other tenant that are soft-deleted.
+
+It skips references to rows added in the same commit, which get the current tenant anyway, foreign keys of a tenant entity that map its `TenantId` to the principal's `TenantId`, and everything inside a host scope. Only tenant-entity dependents are exempt: on an entity that is not a tenant entity, such as a link table, nothing stamps or checks `TenantId`, so a composite key does not keep the reference within the current tenant, and the commit still checks it.
+
+The check costs one query per referenced entity type, and only in commits that set or change such a reference. The composite-key pattern above removes it for that key.
+
+The EF Core validation warns about every foreign key between tenant entities that doesn't map `TenantId` to the principal's `TenantId` (ownerships aside: an owned type always belongs to its owner's tenant). To make the warning an error, use `AddTenantQueryFilters(this, o => o.RequireTenantScopedForeignKeys = true)`.
+
+### Host scopes
+
+- `ITenantHostScope` lives in its own namespace, `RapidRepo.Tenancy.Host`, so request-handling code can be kept from using it with an analyzer or an architecture test.
+- A host scope applies while a query *runs*, not while it is built. With EF Core, an `IQueryable` built in a host scope (for example by `Query()`) and run after it is filtered by tenant again.
+- With EF Core, `EfReadOptions.IgnoreAllQueryFilters` on a tenant entity throws outside a host scope.
+
+### Inheritance
+
+In an inheritance hierarchy, implement `ITenantEntity<TTenantKey>` on the root type, as for [soft delete](soft-delete.md#inheritance).
 
 ---
 

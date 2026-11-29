@@ -21,6 +21,12 @@ New to RapidRepo? Start with the [Quick Start](../README.md#quick-start), then r
 | [Transactions](RapidRepo/transactions.md) | Grouping commits, nested calls, retries, opening a transaction by hand |
 | [Multi-Tenancy](RapidRepo/multi-tenancy.md) | `ITenantEntity`, the current tenant, write guards, overrides and host scopes, validation |
 
+## Recipes
+
+| Page | What it covers |
+|---|---|
+| [Recipes](RapidRepo/recipes.md) | End-to-end ASP.NET Core examples: a paged admin grid, optional search filters, an infinite-scroll feed, `ETag`/`If-Match` edits, an order in a transaction, a trash bin, a job over every tenant, exception mapping, testing with a fixed clock |
+
 ## Reference
 
 | Page | What it covers |

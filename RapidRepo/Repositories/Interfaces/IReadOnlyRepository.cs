@@ -26,8 +26,12 @@ namespace RapidRepo.Repositories.Interfaces;
 /// the provider applies them in memory to the rows it read.
 /// </para>
 /// <para>
-/// Paging without a sort order orders by <c>Id</c>, so every provider returns the same, stable pages. Other reads
-/// without a sort order return entities in whatever order the provider produces.
+/// Paging without a sort order orders by <c>Id</c>, so every provider returns the same, stable pages, and so does
+/// a windowed specification (<see cref="Specification{TEntity}.Skip"/>, <see cref="Specification{TEntity}.Take"/>).
+/// Other reads without a sort order return entities in whatever order the provider produces. The paged reads
+/// (<c>GetAllPaged</c>, <c>GetSlice</c> and <c>GetSliceAfter</c>) set their own window, so they throw
+/// <see cref="ArgumentException"/> for a windowed specification, and <see cref="NotSupportedException"/> for a
+/// distinct one.
 /// </para>
 /// <para>
 /// Each read comes in these forms:
@@ -174,7 +178,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Checks if any entity matches the specification.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>True if any entity matches, otherwise false.</returns>
@@ -185,7 +190,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>True if any entity matches, otherwise false.</returns>
@@ -211,7 +216,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Asynchronously checks if any entity matches the specification.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -226,7 +232,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -240,69 +246,76 @@ public interface IReadOnlyRepository<TEntity, in TKey>
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Counts the entities that match the condition.
+    /// Counts the entities that match the condition, as a <see langword="long"/>, so the count can't overflow.
     /// </summary>
     /// <param name="condition">The condition to filter entities, or <see langword="null"/> for all entities.</param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The number of matching entities.</returns>
-    int Count(Expression<Func<TEntity, bool>>? condition, ReadOptions? options = null);
+    long Count(Expression<Func<TEntity, bool>>? condition, ReadOptions? options = null);
 
     /// <summary>
-    /// Counts the entities that match the specification.
+    /// Counts the entities that match the specification, as a <see langword="long"/>, so the count can't overflow.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The number of matching entities.</returns>
-    int Count(Specification<TEntity>? specification = null, ReadOptions? options = null);
+    /// <exception cref="NotSupportedException">The specification is a distinct projection.</exception>
+    long Count(Specification<TEntity>? specification = null, ReadOptions? options = null);
 
     /// <summary>
-    /// Counts the entities that match the specification.
+    /// Counts the entities that match the specification, as a <see langword="long"/>, so the count can't overflow.
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The number of matching entities.</returns>
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="build"/> is null, or returns null.
     /// </exception>
-    int Count(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null);
+    long Count(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null);
 
     /// <summary>
-    /// Asynchronously counts the entities that match the condition.
+    /// Asynchronously counts the entities that match the condition, as a <see langword="long"/>, so the count
+    /// can't overflow.
     /// </summary>
     /// <param name="condition">The condition to filter entities, or <see langword="null"/> for all entities.</param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The number of matching entities.</returns>
-    Task<int> CountAsync(
+    Task<long> CountAsync(
         Expression<Func<TEntity, bool>>? condition,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Asynchronously counts the entities that match the specification.
+    /// Asynchronously counts the entities that match the specification, as a <see langword="long"/>, so the
+    /// count can't overflow.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The number of matching entities.</returns>
-    Task<int> CountAsync(
+    /// <exception cref="NotSupportedException">The specification is a distinct projection.</exception>
+    Task<long> CountAsync(
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Asynchronously counts the entities that match the specification.
+    /// Asynchronously counts the entities that match the specification, as a <see langword="long"/>, so the
+    /// count can't overflow.
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -310,7 +323,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="build"/> is null, or returns null.
     /// </exception>
-    Task<int> CountAsync(
+    Task<long> CountAsync(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default);
@@ -674,7 +687,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Gets the only entity that matches the specification, or null if there is none.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity, or null.</returns>
@@ -685,7 +699,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Gets the projection of the only entity that matches the specification, or the default value if there is none.
     /// </summary>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
-    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="specification">
+    /// The projecting specification. Its order is used only to place its window.
+    /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity, or the default value.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="specification"/> is null.</exception>
@@ -697,7 +713,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity, or null.</returns>
@@ -715,7 +731,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity, or the default value.</returns>
@@ -760,7 +776,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Asynchronously gets the only entity that matches the specification, or null if there is none.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -776,7 +793,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// there is none.
     /// </summary>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
-    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="specification">
+    /// The projecting specification. Its order is used only to place its window.
+    /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The projection of the only matching entity, or the default value.</returns>
@@ -792,7 +811,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -813,7 +832,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -852,7 +871,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Gets the only entity that matches the specification.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity.</returns>
@@ -863,7 +883,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Gets the projection of the only entity that matches the specification.
     /// </summary>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
-    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="specification">
+    /// The projecting specification. Its order is used only to place its window.
+    /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="specification"/> is null.</exception>
@@ -875,7 +897,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The only matching entity.</returns>
@@ -891,7 +913,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <returns>The projection of the only matching entity.</returns>
@@ -936,7 +958,8 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Asynchronously gets the only entity that matches the specification.
     /// </summary>
     /// <param name="specification">
-    /// The specification, or <see langword="null"/> for all entities. Its order is not used.
+    /// The specification, or <see langword="null"/> for all entities. Its order is used only to place its
+    /// window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -951,7 +974,9 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// Asynchronously gets the projection of the only entity that matches the specification.
     /// </summary>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
-    /// <param name="specification">The projecting specification. Its order is not used.</param>
+    /// <param name="specification">
+    /// The projecting specification. Its order is used only to place its window.
+    /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>The projection of the only matching entity.</returns>
@@ -967,7 +992,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// </summary>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -987,7 +1012,7 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     /// <typeparam name="TResult">The type of the projection.</typeparam>
     /// <param name="build">
     /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
-    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is not used.
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>. Its order is used only to place its window.
     /// </param>
     /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
@@ -1415,6 +1440,403 @@ public interface IReadOnlyRepository<TEntity, in TKey>
     Task<Paged<TResult>> GetAllPagedAsync<TResult>(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
         int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the largest value of <paramref name="selector"/> among the entities that match the specification.
+    /// </summary>
+    /// <remarks>
+    /// As in LINQ, an empty set throws for a non-nullable <typeparamref name="TValue"/>, and returns
+    /// <see langword="null"/> for a nullable one: <c>Max(o =&gt; (decimal?)o.Price)</c>.
+    /// </remarks>
+    /// <typeparam name="TValue">The type of the value.</typeparam>
+    /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
+    /// <param name="specification">
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window, and its projection is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The largest value.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="selector"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when no entity matches and <typeparamref name="TValue"/> is not nullable.
+    /// </exception>
+    TValue Max<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="Max{TValue}(Expression{Func{TEntity, TValue}}, Specification{TEntity}, ReadOptions)" />
+    /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="selector"/> or <paramref name="build"/> is null, or <paramref name="build"/>
+    /// returns null.
+    /// </exception>
+    TValue Max<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="Max{TValue}(Expression{Func{TEntity, TValue}}, Specification{TEntity}, ReadOptions)" />
+    /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
+    /// <param name="specification">
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window, and its projection is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<TValue> MaxAsync<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <inheritdoc cref="Max{TValue}(Expression{Func{TEntity, TValue}}, Func{SpecificationBuilder{TEntity}, Specification{TEntity}}, ReadOptions)" />
+    /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<TValue> MaxAsync<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the smallest value of <paramref name="selector"/> among the entities that match the specification.
+    /// </summary>
+    /// <remarks>
+    /// As in LINQ, an empty set throws for a non-nullable <typeparamref name="TValue"/>, and returns
+    /// <see langword="null"/> for a nullable one: <c>Min(o =&gt; (decimal?)o.Price)</c>.
+    /// </remarks>
+    /// <typeparam name="TValue">The type of the value.</typeparam>
+    /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
+    /// <param name="specification">
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window, and its projection is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The smallest value.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="selector"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when no entity matches and <typeparamref name="TValue"/> is not nullable.
+    /// </exception>
+    TValue Min<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="Min{TValue}(Expression{Func{TEntity, TValue}}, Specification{TEntity}, ReadOptions)" />
+    /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="selector"/> or <paramref name="build"/> is null, or <paramref name="build"/>
+    /// returns null.
+    /// </exception>
+    TValue Min<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="Min{TValue}(Expression{Func{TEntity, TValue}}, Specification{TEntity}, ReadOptions)" />
+    /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
+    /// <param name="specification">
+    /// The specification, or <see langword="null"/> for all entities. Its window applies; its order is used only to
+    /// place the window, and its projection is not used.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<TValue> MinAsync<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <inheritdoc cref="Min{TValue}(Expression{Func{TEntity, TValue}}, Func{SpecificationBuilder{TEntity}, Specification{TEntity}}, ReadOptions)" />
+    /// <param name="selector">The value to compare, such as <c>o =&gt; o.CreatedAt</c>.</param>
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<TValue> MinAsync<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets one slice of the entities that match the specification, in its order, or by <c>Id</c> when it has none.
+    /// Unlike <c>GetAllPaged</c>, it doesn't count the matching entities: it reads one entity more than
+    /// <paramref name="pageSize"/> to tell whether another slice follows.
+    /// </summary>
+    /// <param name="specification">The specification, or <see langword="null"/> for all entities.</param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The slice.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageIndex"/> or <paramref name="pageSize"/> is less than 1, or
+    /// <paramref name="pageSize"/> is <see cref="int.MaxValue"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">Thrown when the specification is windowed: paging owns the window.</exception>
+    /// <exception cref="NotSupportedException">Thrown when the specification is a distinct projection.</exception>
+    Slice<TEntity> GetSlice(
+        Specification<TEntity>? specification = null,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="GetSlice(Specification{TEntity}, int, int, ReadOptions)" />
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of items per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="specification"/> is null.</exception>
+    Slice<TResult> GetSlice<TResult>(
+        Specification<TEntity, TResult> specification,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="GetSlice(Specification{TEntity}, int, int, ReadOptions)" />
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null, or returns null.</exception>
+    Slice<TEntity> GetSlice(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="GetSlice(Specification{TEntity}, int, int, ReadOptions)" />
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the projecting specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive).Select(e =&gt; e.Name)</c>.
+    /// </param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of items per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null, or returns null.</exception>
+    Slice<TResult> GetSlice<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="GetSlice(Specification{TEntity}, int, int, ReadOptions)" />
+    /// <param name="specification">The specification, or <see langword="null"/> for all entities.</param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<Slice<TEntity>> GetSliceAsync(
+        Specification<TEntity>? specification = null,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <inheritdoc cref="GetSlice{TResult}(Specification{TEntity, TResult}, int, int, ReadOptions)" />
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of items per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<Slice<TResult>> GetSliceAsync<TResult>(
+        Specification<TEntity, TResult> specification,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <inheritdoc cref="GetSlice(Func{SpecificationBuilder{TEntity}, Specification{TEntity}}, int, int, ReadOptions)" />
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive)</c>.
+    /// </param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entities per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<Slice<TEntity>> GetSliceAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <inheritdoc cref="GetSlice{TResult}(Func{SpecificationBuilder{TEntity}, Specification{TEntity, TResult}}, int, int, ReadOptions)" />
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the projecting specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.Where(e =&gt; e.IsActive).Select(e =&gt; e.Name)</c>.
+    /// </param>
+    /// <param name="pageIndex">The 1-based page number.</param>
+    /// <param name="pageSize">The number of items per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<Slice<TResult>> GetSliceAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the slice of the entities that match the specification after <paramref name="after"/>, in the
+    /// specification's order with <c>Id</c> appended as the final tie-breaker (keyset paging). Unlike offset
+    /// paging, it reads at the same speed however deep it goes, and rows added or removed between reads don't make
+    /// it skip or repeat rows. That holds while the sort-key values of the rows stay the same: a row whose sort key
+    /// changes between reads can be skipped or read twice.
+    /// </summary>
+    /// <remarks>
+    /// Pass <see cref="Slice{T}.Next"/> of one slice as <paramref name="after"/> to read the next. The sort keys must
+    /// be non-nullable properties or fields of the entity, because databases sort <c>NULL</c> differently.
+    /// </remarks>
+    /// <param name="specification">The specification, or <see langword="null"/> for all entities by <c>Id</c>.</param>
+    /// <param name="after">The cursor of the previous slice, or <see langword="null"/> for the first slice.</param>
+    /// <param name="pageSize">The number of entities per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <returns>The slice, with the cursor of the next one.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="pageSize"/> is less than 1, or is <see cref="int.MaxValue"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the specification is windowed, or <paramref name="after"/> belongs to another order.
+    /// </exception>
+    /// <exception cref="NotSupportedException">
+    /// Thrown when the specification is a distinct projection, or a sort key is not a non-nullable property or field.
+    /// </exception>
+    Slice<TEntity> GetSliceAfter(
+        Specification<TEntity>? specification,
+        KeysetCursor? after,
+        int pageSize = 10,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="GetSliceAfter(Specification{TEntity}, KeysetCursor, int, ReadOptions)" />
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="after">The cursor of the previous slice, or <see langword="null"/> for the first slice.</param>
+    /// <param name="pageSize">The number of items per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="specification"/> is null.</exception>
+    Slice<TResult> GetSliceAfter<TResult>(
+        Specification<TEntity, TResult> specification,
+        KeysetCursor? after,
+        int pageSize = 10,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="GetSliceAfter(Specification{TEntity}, KeysetCursor, int, ReadOptions)" />
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.OrderByDescending(e =&gt; e.CreatedAt)</c>.
+    /// </param>
+    /// <param name="after">The cursor of the previous slice, or <see langword="null"/> for the first slice.</param>
+    /// <param name="pageSize">The number of entities per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null, or returns null.</exception>
+    Slice<TEntity> GetSliceAfter(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        KeysetCursor? after,
+        int pageSize = 10,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="GetSliceAfter(Specification{TEntity}, KeysetCursor, int, ReadOptions)" />
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the projecting specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.OrderByDescending(e =&gt; e.CreatedAt).Select(e =&gt; e.Name)</c>.
+    /// </param>
+    /// <param name="after">The cursor of the previous slice, or <see langword="null"/> for the first slice.</param>
+    /// <param name="pageSize">The number of items per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="build"/> is null, or returns null.</exception>
+    Slice<TResult> GetSliceAfter<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        KeysetCursor? after,
+        int pageSize = 10,
+        ReadOptions? options = null);
+
+    /// <inheritdoc cref="GetSliceAfter(Specification{TEntity}, KeysetCursor, int, ReadOptions)" />
+    /// <param name="specification">The specification, or <see langword="null"/> for all entities by <c>Id</c>.</param>
+    /// <param name="after">The cursor of the previous slice, or <see langword="null"/> for the first slice.</param>
+    /// <param name="pageSize">The number of entities per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<Slice<TEntity>> GetSliceAfterAsync(
+        Specification<TEntity>? specification,
+        KeysetCursor? after,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <inheritdoc cref="GetSliceAfter{TResult}(Specification{TEntity, TResult}, KeysetCursor, int, ReadOptions)" />
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="specification">The projecting specification.</param>
+    /// <param name="after">The cursor of the previous slice, or <see langword="null"/> for the first slice.</param>
+    /// <param name="pageSize">The number of items per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<Slice<TResult>> GetSliceAfterAsync<TResult>(
+        Specification<TEntity, TResult> specification,
+        KeysetCursor? after,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <inheritdoc cref="GetSliceAfter(Func{SpecificationBuilder{TEntity}, Specification{TEntity}}, KeysetCursor, int, ReadOptions)" />
+    /// <param name="build">
+    /// Builds the specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.OrderByDescending(e =&gt; e.CreatedAt)</c>.
+    /// </param>
+    /// <param name="after">The cursor of the previous slice, or <see langword="null"/> for the first slice.</param>
+    /// <param name="pageSize">The number of entities per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<Slice<TEntity>> GetSliceAfterAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        KeysetCursor? after,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <inheritdoc cref="GetSliceAfter{TResult}(Func{SpecificationBuilder{TEntity}, Specification{TEntity, TResult}}, KeysetCursor, int, ReadOptions)" />
+    /// <typeparam name="TResult">The type of the projection.</typeparam>
+    /// <param name="build">
+    /// Builds the projecting specification from a <see cref="SpecificationBuilder{TEntity}"/>, for example
+    /// <c>spec =&gt; spec.OrderByDescending(e =&gt; e.CreatedAt).Select(e =&gt; e.Name)</c>.
+    /// </param>
+    /// <param name="after">The cursor of the previous slice, or <see langword="null"/> for the first slice.</param>
+    /// <param name="pageSize">The number of items per slice.</param>
+    /// <param name="options">The read options, or <see langword="null"/> for <see cref="ReadOptions.Default"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    Task<Slice<TResult>> GetSliceAfterAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        KeysetCursor? after,
         int pageSize = 10,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default);

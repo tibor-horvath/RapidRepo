@@ -493,14 +493,14 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
     }
 
     /// <summary>Counts every tenant's payments.</summary>
-    protected int CountPaymentsAsHost()
+    protected long CountPaymentsAsHost()
     {
         using var host = _hostScope.BeginHostScope();
         return WithoutTenant().Payments().Count();
     }
 
     /// <summary>Counts every tenant's invoices, deleted or not.</summary>
-    protected int CountAsHost()
+    protected long CountAsHost()
     {
         using var host = _hostScope.BeginHostScope();
         return WithoutTenant().Invoices().Count(options: IncludeDeleted);

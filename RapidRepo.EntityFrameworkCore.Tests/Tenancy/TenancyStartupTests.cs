@@ -168,7 +168,7 @@ public sealed class TenancyStartupTests : IDisposable
         }
 
         PooledOrderContext first, second;
-        int countA, countB;
+        long countA, countB;
 
         using (var scope = provider.CreateScope())
         {

@@ -6,16 +6,22 @@ using System.Linq.Expressions;
 namespace RapidRepo.Repositories;
 
 /// <summary>
-/// The provider-neutral read side of a repository. A provider implements only the specification reads; every other
-/// read forwards to them, with the contract's argument rules applied in one place.
+/// The provider-neutral read side of a repository. A provider implements only the specification reads and the
+/// aggregates; every other read is built on them, with the contract's argument rules applied in one place.
 /// </summary>
 /// <remarks>
 /// <para>What each kind of read does:</para>
 /// <list type="bullet">
 /// <item>
-/// <b>Specification reads</b> (abstract). The provider's read pipeline: criteria, order, projection, paging,
-/// <see cref="ReadOptions"/>, tracking and query translation. Paging without a sort order must fall back to
-/// <see cref="Paging.DefaultOrder{TEntity, TKey}"/>.
+/// <b>Specification reads and aggregates</b> (abstract): <c>Any</c>, <c>Count</c>, <c>Max</c>,
+/// <c>Min</c>, <c>GetFirst(OrDefault)</c>, <c>GetSingle(OrDefault)</c> and <c>GetAll</c>. The provider's read
+/// pipeline: criteria, order, window, projection, <see cref="ReadOptions"/>, tracking and query translation.
+/// <see cref="SpecificationEvaluator"/> applies the specification rules to an <see cref="IQueryable{T}"/>.
+/// </item>
+/// <item>
+/// <b>Paged reads</b> (virtual). <c>GetAllPaged</c> counts with <c>Count</c> and reads the page with a windowed
+/// <c>GetAll</c>; <c>GetSlice</c> and the keyset read <c>GetSliceAfter</c> read one item more than the page with a
+/// windowed <c>GetAll</c>. Override them when the store pages more cheaply.
 /// </item>
 /// <item>
 /// <b>Id reads</b> (virtual). <c>ExistsById</c> forwards to <c>Any</c>, <c>GetById</c> to <c>GetFirstOrDefault</c>
@@ -33,11 +39,14 @@ namespace RapidRepo.Repositories;
 /// the specification read they forward to.
 /// </item>
 /// </list>
-/// <para>The base class adds no behaviour of its own: it only checks arguments and routes calls.</para>
+/// <para>
+/// Apart from the paged reads, which it builds from windows, the base class adds no behaviour of its own: it checks
+/// arguments and routes calls.
+/// </para>
 /// </remarks>
 /// <typeparam name="TEntity">The type of the entity managed by the repository.</typeparam>
 /// <typeparam name="TKey">The type of the entity's identifier.</typeparam>
-public abstract class ReadOnlyRepositoryBase<TEntity, TKey> : IReadOnlyRepository<TEntity, TKey>
+public abstract partial class ReadOnlyRepositoryBase<TEntity, TKey> : IReadOnlyRepository<TEntity, TKey>
     where TEntity : BaseEntity<TKey>
     where TKey : notnull
 {
@@ -138,10 +147,10 @@ public abstract class ReadOnlyRepositoryBase<TEntity, TKey> : IReadOnlyRepositor
         CancellationToken cancellationToken = default);
 
     /// <inheritdoc />
-    public abstract int Count(Specification<TEntity>? specification = null, ReadOptions? options = null);
+    public abstract long Count(Specification<TEntity>? specification = null, ReadOptions? options = null);
 
     /// <inheritdoc />
-    public abstract Task<int> CountAsync(
+    public abstract Task<long> CountAsync(
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default);
@@ -252,36 +261,6 @@ public abstract class ReadOnlyRepositoryBase<TEntity, TKey> : IReadOnlyRepositor
         ReadOptions? options = null,
         CancellationToken cancellationToken = default);
 
-    /// <inheritdoc />
-    public abstract Paged<TEntity> GetAllPaged(
-        Specification<TEntity>? specification = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null);
-
-    /// <inheritdoc />
-    public abstract Paged<TResult> GetAllPaged<TResult>(
-        Specification<TEntity, TResult> specification,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null);
-
-    /// <inheritdoc />
-    public abstract Task<Paged<TEntity>> GetAllPagedAsync(
-        Specification<TEntity>? specification = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default);
-
-    /// <inheritdoc />
-    public abstract Task<Paged<TResult>> GetAllPagedAsync<TResult>(
-        Specification<TEntity, TResult> specification,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default);
-
     // Condition and selector reads: shorthands for a specification with only criteria, or only a projection.
 
     /// <inheritdoc />
@@ -304,11 +283,11 @@ public abstract class ReadOnlyRepositoryBase<TEntity, TKey> : IReadOnlyRepositor
     }
 
     /// <inheritdoc />
-    public virtual int Count(Expression<Func<TEntity, bool>>? condition, ReadOptions? options = null) =>
+    public virtual long Count(Expression<Func<TEntity, bool>>? condition, ReadOptions? options = null) =>
         Count(Matching(condition), options);
 
     /// <inheritdoc />
-    public virtual Task<int> CountAsync(
+    public virtual Task<long> CountAsync(
         Expression<Func<TEntity, bool>>? condition,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
@@ -501,11 +480,11 @@ public abstract class ReadOnlyRepositoryBase<TEntity, TKey> : IReadOnlyRepositor
         AnyAsync(Build(build), options, cancellationToken);
 
     /// <inheritdoc />
-    public int Count(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null) =>
+    public long Count(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null) =>
         Count(Build(build), options);
 
     /// <inheritdoc />
-    public Task<int> CountAsync(
+    public Task<long> CountAsync(
         Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>

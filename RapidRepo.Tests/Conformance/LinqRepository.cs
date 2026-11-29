@@ -1,5 +1,4 @@
 using RapidRepo.Auditing;
-using RapidRepo.Dtos;
 using RapidRepo.Entities;
 using RapidRepo.Entities.Interfaces;
 using RapidRepo.Repositories;
@@ -19,11 +18,9 @@ internal sealed class LinqRepository<TEntity, TKey>(LinqUnitOfWork unitOfWork)
     where TEntity : BaseEntity<TKey>
     where TKey : notnull
 {
-    private static readonly SortOrder<TEntity> PageOrder = Paging.DefaultOrder<TEntity, TKey>();
-
     private readonly LinqWriteRepository<TEntity, TKey> _writes = new(unitOfWork);
 
-    // Specification reads.
+    // Specification reads and aggregates. Everything else comes from ReadOnlyRepositoryBase.
 
     public override bool Any(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
         Read(specification, options, ordered: false).Any();
@@ -34,14 +31,40 @@ internal sealed class LinqRepository<TEntity, TKey>(LinqUnitOfWork unitOfWork)
         CancellationToken cancellationToken = default) =>
         Async(() => Any(specification, options));
 
-    public override int Count(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
-        Read(specification, options, ordered: false).Count();
+    public override long Count(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
+        Read(SpecificationEvaluator.EnsureCountable(specification), options, ordered: false).LongCount();
 
-    public override Task<int> CountAsync(
+    public override Task<long> CountAsync(
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
         Async(() => Count(specification, options));
+
+    public override TValue Max<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null) =>
+        Values(specification, options, selector).Max()!;
+
+    public override Task<TValue> MaxAsync<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        Async(() => Max(selector, specification, options));
+
+    public override TValue Min<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null) =>
+        Values(specification, options, selector).Min()!;
+
+    public override Task<TValue> MinAsync<TValue>(
+        Expression<Func<TEntity, TValue>> selector,
+        Specification<TEntity>? specification = null,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        Async(() => Min(selector, specification, options));
 
     public override TEntity? GetFirstOrDefault(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
         Read(specification, options).FirstOrDefault();
@@ -143,36 +166,6 @@ internal sealed class LinqRepository<TEntity, TKey>(LinqUnitOfWork unitOfWork)
         CancellationToken cancellationToken = default) =>
         Async(() => GetAll(specification, options));
 
-    public override Paged<TEntity> GetAllPaged(
-        Specification<TEntity>? specification = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null) =>
-        ToPage(() => Read(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
-
-    public override Paged<TResult> GetAllPaged<TResult>(
-        Specification<TEntity, TResult> specification,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null) =>
-        ToPage(() => Project(specification, options, fallbackOrder: PageOrder), pageIndex, pageSize);
-
-    public override Task<Paged<TEntity>> GetAllPagedAsync(
-        Specification<TEntity>? specification = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        Async(() => GetAllPaged(specification, pageIndex, pageSize, options));
-
-    public override Task<Paged<TResult>> GetAllPagedAsync<TResult>(
-        Specification<TEntity, TResult> specification,
-        int pageIndex = 1,
-        int pageSize = 10,
-        ReadOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        Async(() => GetAllPaged(specification, pageIndex, pageSize, options));
-
     // Writes, delegated: C# has no multiple inheritance from the two abstract bases.
 
     public void Add(TEntity entity) => _writes.Add(entity);
@@ -217,74 +210,36 @@ internal sealed class LinqRepository<TEntity, TKey>(LinqUnitOfWork unitOfWork)
         _writes.HardDeleteByIdAsync(id, includeDeleted, cancellationToken);
 
     /// <summary>
-    /// The committed rows, filtered by soft delete, the specification's criteria and, for reads that depend on it,
-    /// its order.
+    /// The committed rows, without soft-deleted ones unless the options include them, with the specification's
+    /// criteria, order and window applied.
     /// </summary>
-    private IQueryable<TEntity> Read(
-        Specification<TEntity>? specification,
-        ReadOptions? options,
-        bool ordered = true,
-        SortOrder<TEntity>? fallbackOrder = null)
-    {
-        var rows = unitOfWork.Store.Rows<TEntity, TKey>().AsQueryable();
-
-        if (EntityTraits<TEntity>.SupportsSoftDelete && !(options ?? ReadOptions.Default).IncludeDeleted)
-            rows = rows.Where(e => ((IDeletableEntity)e).DeletedAt == null);
-
-        if (specification?.Criteria is { } criteria)
-            rows = rows.Where(criteria);
-
-        var order = ordered ? specification?.Order ?? fallbackOrder : null;
-
-        return order is null ? rows : Sort(rows, order);
-    }
+    private IQueryable<TEntity> Read(Specification<TEntity>? specification, ReadOptions? options, bool ordered = true) =>
+        SpecificationEvaluator.Apply<TEntity, TKey>(Rows(options), specification, ordered);
 
     private IQueryable<TResult> Project<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options,
-        bool ordered = true,
-        SortOrder<TEntity>? fallbackOrder = null)
-    {
-        ArgumentNullException.ThrowIfNull(specification);
+        bool ordered = true) =>
+        SpecificationEvaluator.Project<TEntity, TKey, TResult>(Rows(options), specification, ordered);
 
-        return Read(specification, options, ordered, fallbackOrder).Select(specification.Selector);
+    /// <summary>The values an aggregate such as <c>Max</c> compares.</summary>
+    private IQueryable<TValue> Values<TValue>(
+        Specification<TEntity>? specification,
+        ReadOptions? options,
+        Expression<Func<TEntity, TValue>> selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+
+        return Read(specification, options, ordered: false).Select(selector);
     }
 
-    private static IQueryable<TEntity> Sort(IQueryable<TEntity> rows, SortOrder<TEntity> order)
+    private IQueryable<TEntity> Rows(ReadOptions? options)
     {
-        var expression = rows.Expression;
+        var rows = unitOfWork.Store.Rows<TEntity, TKey>().AsQueryable();
 
-        for (var i = 0; i < order.Keys.Count; i++)
-        {
-            var (key, descending) = order.Keys[i];
-            var method = (i == 0, descending) switch
-            {
-                (true, false) => nameof(Queryable.OrderBy),
-                (true, true) => nameof(Queryable.OrderByDescending),
-                (false, false) => nameof(Queryable.ThenBy),
-                (false, true) => nameof(Queryable.ThenByDescending),
-            };
-
-            expression = Expression.Call(
-                typeof(Queryable),
-                method,
-                [typeof(TEntity), key.ReturnType],
-                expression,
-                Expression.Quote(key));
-        }
-
-        return rows.Provider.CreateQuery<TEntity>(expression);
-    }
-
-    /// <summary>Validates the page before the query is built, as the contract requires.</summary>
-    private static Paged<T> ToPage<T>(Func<IQueryable<T>> buildQuery, int pageIndex, int pageSize)
-    {
-        Paging.EnsureValid(pageIndex, pageSize);
-
-        var query = buildQuery();
-        var results = query.Skip(Paging.Offset(pageIndex, pageSize)).Take(pageSize).ToList();
-
-        return Paging.ToPage(query.LongCount(), results, pageIndex, pageSize);
+        return EntityTraits<TEntity>.SupportsSoftDelete && !(options ?? ReadOptions.Default).IncludeDeleted
+            ? rows.Where(e => ((IDeletableEntity)e).DeletedAt == null)
+            : rows;
     }
 
     /// <summary>Runs a read synchronously, reporting any failure through the task.</summary>

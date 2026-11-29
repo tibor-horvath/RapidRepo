@@ -68,4 +68,20 @@ public readonly struct SpecificationBuilder<TEntity>
     /// <returns>The specification.</returns>
     public Specification<TEntity> OrderByDescending<TKey>(Expression<Func<TEntity, TKey>> key) =>
         All().OrderByDescending(key);
+
+    /// <summary>
+    /// Starts a specification that skips the first <paramref name="count"/> entities, by ascending <c>Id</c>.
+    /// </summary>
+    /// <param name="count">The number of entities to skip.</param>
+    /// <returns>The specification.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
+    public Specification<TEntity> Skip(int count) => All().Skip(count);
+
+    /// <summary>
+    /// Starts a specification that reads at most <paramref name="count"/> entities, by ascending <c>Id</c>.
+    /// </summary>
+    /// <param name="count">The maximum number of entities to read.</param>
+    /// <returns>The specification.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
+    public Specification<TEntity> Take(int count) => All().Take(count);
 }

@@ -9,7 +9,8 @@ RapidRepo's core package defines the contracts and the rules; a provider impleme
 | Type | Namespace | What it holds |
 |---|---|---|
 | `IReadOnlyRepository<,>`, `IWriteRepository<,>`, `IRepository<,>`, `IUnitOfWork<>` | `RapidRepo.Repositories.Interfaces`, `RapidRepo.UnitOfWork` | The contracts application code depends on |
-| `Specification<T>`, `ReadOptions`, `SortOrder<T>` | `RapidRepo.Repositories` | What to read (criteria, order, projection) and how, all inspectable |
+| `Specification<T>`, `ReadOptions`, `SortOrder<T>` | `RapidRepo.Repositories` | What to read (criteria, order, window, projection) and how, all inspectable |
+| `SpecificationEvaluator` | `RapidRepo.Repositories` | Applies a specification's criteria, order, window and projection to an `IQueryable<T>`, with the order rules every provider follows |
 | `Paging` | `RapidRepo.Repositories` | Page validation, the page offset, the default page order and building `Paged<T>` |
 | `ReadOnlyRepositoryBase<TEntity, TKey>` | `RapidRepo.Repositories` | Every read except the specification reads: the id, condition, selector and builder overloads, with the contract's argument rules |
 | `WriteRepositoryBase<TEntity, TKey>` | `RapidRepo.Repositories` | Soft vs. hard delete, restore, argument guards and error messages |
@@ -42,7 +43,7 @@ A change-tracking provider starts tracking the entity in `StageDeletionChange` b
 
 ### Reads
 
-Derive from `ReadOnlyRepositoryBase<TEntity, TKey>` and implement its specification reads: `Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged`, each sync and async, for entities and for a `Specification<TEntity, TResult>` projection. That's 28 members. The base forwards every other read to them:
+Derive from `ReadOnlyRepositoryBase<TEntity, TKey>` and implement its specification reads and aggregates: `Any`, `Count`, `Max`, `Min`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)` and `GetAll`, each sync and async, and the reads that return items also for a `Specification<TEntity, TResult>` projection. That's 28 members. The base builds every other read on them:
 
 | Overloads | Forward to | Overridable |
 |---|---|---|
@@ -50,17 +51,21 @@ Derive from `ReadOnlyRepositoryBase<TEntity, TKey>` and implement its specificat
 | Condition (`e => e.IsActive`) | The entity read, with the condition as its criteria. `null` means every entity, except for `Any`, which throws | Yes |
 | Selector (`e => new { e.Id }`) | The projecting read, without criteria. A `null` selector throws | Yes |
 | Builder (`spec => spec.Where(...)`) | The specification read. The lambda runs once; a `null` lambda or result throws | No: override the specification read instead |
+| Paged (`GetAllPaged`, `GetSlice`, `GetSliceAfter`) | `Count` and a windowed `GetAll`. A slice reads one item more than the page; a keyset slice orders by the specification's order then `Id`, and seeks past the cursor with a criterion | Yes, when your store pages more cheaply |
 
 The helpers behind them are `protected static` on the base, for your provider's own read methods: `Matching(condition)`, `Projecting(selector)`, `Build(build)`, `ById(id)` and `ByIds(ids)`. `ByIds` takes an `ICollection<TKey>`, so it can be translated to `IN`.
 
-Ordering, paging, tracking, `ReadOptions` and query translation stay in your specification reads:
+Ordering, windows, tracking, `ReadOptions` and query translation stay in your specification reads. A LINQ-based provider gets the specification rules from `SpecificationEvaluator.Apply` and `Project`; others follow them through `SpecificationEvaluator.OrderOf`:
 
 - A `null` `Specification<TEntity>` means every entity; a `null` projecting specification throws `ArgumentNullException`.
-- Single reads, `Any` and `Count` ignore the specification's order.
+- Apply the criteria, then the order, then the window (`Offset`, then `Limit`), then the projection, and `Distinct` when `IsDistinct` is set.
+- Single reads, `Any`, `Count`, `Max` and `Min` use the specification's order only to place its window. A windowed specification without an order reads by `Paging.DefaultOrder<TEntity, TKey>()`.
+- `Count` returns a `long` and throws `NotSupportedException` for a distinct projection; call `SpecificationEvaluator.EnsureCountable`.
+- `Max` and `Min` follow LINQ on an empty set: `InvalidOperationException` for a non-nullable value, `null` for a nullable one.
 - Translate `Expression<Func<TEntity, bool>>` conditions for your store. Throw `NotSupportedException` for expressions you cannot translate; never fall back to filtering on the client. Every provider must support at least the conditions below; `QueryExpressionConformanceTests` checks them.
 - Run selectors in the store when you can. A provider that cannot translate them may load the matching rows and apply the compiled selector in memory: the result is the same, only more columns are read. Filtering, sorting and paging must still happen in the store.
 - Translate `SortOrder<TEntity>.Keys` into your ordering. Each key is a direct property access; throw `NotSupportedException` for anything else you cannot translate.
-- When paging, call `Paging.EnsureValid`, skip `Paging.Offset` items, fall back to `Paging.DefaultOrder<TEntity, TKey>()` when no sort order is given, and build the result with `Paging.ToPage`.
+- If you override a paged read, keep its rules: `Paging.EnsureValid` first, `Paging.DefaultOrder<TEntity, TKey>()` without a sort order, and `ArgumentException` for a windowed specification.
 - Exclude soft-deleted entities unless `ReadOptions.IncludeDeleted` is set. Use only the `ReadOptions` members of options meant for another provider.
 
 #### Conditions every provider must translate
@@ -194,6 +199,8 @@ public sealed class MyOrmAuditConformanceTests : AuditConformanceTests<MyOrmConf
 public sealed class MyOrmQueryConformanceTests : QueryConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmQueryExpressionConformanceTests : QueryExpressionConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmSpecificationConformanceTests : SpecificationConformanceTests<MyOrmConformanceStore>;
+public sealed class MyOrmWindowConformanceTests : WindowConformanceTests<MyOrmConformanceStore>;
+public sealed class MyOrmSliceConformanceTests : SliceConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmConcurrencyConformanceTests : ConcurrencyConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmConcurrencyAtomicityConformanceTests : ConcurrencyAtomicityConformanceTests<MyOrmConformanceStore>;
 public sealed class MyOrmWriteRoutingConformanceTests : WriteRoutingConformanceTests<MyOrmConformanceStore>; // store implements IWriteRoutingConformanceStore
