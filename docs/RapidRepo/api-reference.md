@@ -81,12 +81,19 @@ Paged<Product> activeById = await unitOfWork.Products.GetAllPagedAsync(p => p.Is
 | `Paged<T>` property | Description |
 |---|---|
 | `Results` | Items on the current page |
-| `TotalCount` | Total matching records |
+| `TotalCount` | Total matching records, as a `long` |
 | `Page` | Current page index |
 | `PageSize` | Items per page |
-| `TotalPages` | Total number of pages |
+| `TotalPages` | Total number of pages, as a `long`; 0 when `PageSize` is not positive |
 | `HasNext` | Whether a next page exists |
 | `HasPrevious` | Whether a previous page exists |
+
+The properties of `Paged<T>` are `init`-only, so the counts and the page position can't be reassigned after the read. `Results` is still an `IList<T>`, and `Paging.ToPage` keeps the list it is given, so the items can change through that list. To change a value of the same item type, copy the page with a `with` expression, such as `page with { Results = visible }`. To map to another item type, build a new page from the original's counts:
+
+```csharp
+List<ProductDto> dtos = page.Results.Select(ToDto).ToList();
+Paged<ProductDto> mapped = Paging.ToPage(page.TotalCount, dtos, page.Page, page.PageSize);
+```
 
 `pageIndex` and `pageSize` must be at least 1; lower values throw `ArgumentOutOfRangeException`.
 
