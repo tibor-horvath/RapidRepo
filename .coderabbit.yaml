@@ -62,8 +62,6 @@ reviews:
         - Soft delete uses a named query filter (ModelBuilderExtensions.SoftDeleteFilterKey).
           Bypassing it must remove only that filter, not the user's own filters; a bare
           IgnoreQueryFilters() is only correct for IgnoreAllQueryFilters or anonymous filters.
-        - Compatibility/ holds 8.x shims marked [Obsolete] with Obsoletions messages and diagnostic
-          ID RRMIG001. They are removed in 10.0; do not add features to them, only keep them working.
         - Internal/ is not public API; keep it internal.
 
     - path: "RapidRepo.Extensions.DependencyInjection/**/*.cs"

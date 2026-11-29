@@ -52,7 +52,7 @@ public class ProductRepository(AppDbContext context) : EfRepository<Product, lon
 }
 ```
 
-See [EF Core repositories](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#repositories) for the constructor options, custom query methods, and the 8.x names that still compile.
+See [EF Core repositories](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#repositories) for the constructor options and custom query methods.
 
 Providers build on three provider-neutral base classes in the core: `ReadOnlyRepositoryBase<TEntity, TKey>`, `WriteRepositoryBase<TEntity, TKey>` and `UnitOfWorkBase<TUserKey>`. They hold the read routing and the write and audit rules described below. See [Writing a provider](providers.md).
 

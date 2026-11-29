@@ -75,14 +75,14 @@ public class GeneratorSnapshotTests
             public interface IShopUnitOfWork : IUnitOfWork<System.Guid> { }
 
             [GenerateUnitOfWork(typeof(ShopDbContext), typeof(SalesDbContext))]
-            public partial class ShopUnitOfWork : UnitOfWork<System.Guid>, IShopUnitOfWork
+            public partial class ShopUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>, IShopUnitOfWork
             {
                 public ShopUnitOfWork(ShopDbContext db, System.IServiceProvider sp) : base(db, System.Guid.Empty, sp) { }
             }
 
             [GenerateUnitOfWork(typeof(ShopDbContext), RepositoriesInterfaceName = "ICatalogRepositories",
                 IncludeNamespaces = ["Shop.Catalog"])]
-            public partial class CatalogUnitOfWork : UnitOfWork<System.Guid>
+            public partial class CatalogUnitOfWork : RapidRepo.EntityFrameworkCore.EfUnitOfWork<System.Guid>
             {
                 public CatalogUnitOfWork(ShopDbContext db) : base(db, System.Guid.Empty) { }
             }
