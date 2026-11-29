@@ -40,3 +40,4 @@ New to RapidRepo? Start with the [Quick Start](../README.md#quick-start), then r
 ## Upgrading
 
 - [Migrating from 8.x to 9.0](migration/8.x-to-9.0.md)
+- [Migrating from 9.x to 10.0](migration/9.x-to-10.0.md) (in progress)

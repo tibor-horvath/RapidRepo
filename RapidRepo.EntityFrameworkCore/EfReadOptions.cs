@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore.Query;
+using RapidRepo.EntityFrameworkCore.Internal;
 using RapidRepo.Repositories;
 
 namespace RapidRepo.EntityFrameworkCore;
@@ -14,8 +15,7 @@ namespace RapidRepo.EntityFrameworkCore;
 /// <example>
 /// <code>
 /// repository.GetAll(
-///     e =&gt; e.IsActive,
-///     SortOrder&lt;Employee&gt;.By(e =&gt; e.LastName),
+///     Specification&lt;Employee&gt;.Where(e =&gt; e.IsActive).OrderBy(e =&gt; e.LastName),
 ///     new EfReadOptions&lt;Employee&gt; { Include = q =&gt; q.Include(e =&gt; e.Company), Track = false });
 /// </code>
 /// </example>
@@ -33,9 +33,12 @@ public sealed class EfReadOptions<TEntity> : ReadOptions
     /// passed to the repository method.
     /// </summary>
     /// <remarks>
-    /// An escape hatch for orderings a <see cref="SortOrder{TEntity}"/> cannot express. Prefer
-    /// <see cref="SortOrder{TEntity}"/>, which keeps the call portable to other providers.
+    /// Superseded by <see cref="Specification{TEntity}.Order"/>, which every provider can translate. A
+    /// specification read that sets both throws <see cref="ArgumentException"/>; the other reads keep giving this
+    /// option precedence. For an ordering a <see cref="SortOrder{TEntity}"/> cannot express, sort the query from
+    /// <see cref="IEfReadOnlyRepository{TEntity, TKey}.Query"/> instead.
     /// </remarks>
+    [Obsolete(ReadObsoletions.OrderBy, DiagnosticId = ReadObsoletions.DiagnosticId, UrlFormat = ReadObsoletions.UrlFormat)]
     public Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>>? OrderBy { get; init; }
 
     /// <summary>

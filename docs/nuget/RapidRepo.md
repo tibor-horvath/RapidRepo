@@ -45,7 +45,7 @@ public interface IProductRepository : IRepository<Product, long> { }
 public class CatalogService(IProductRepository products, IUnitOfWork<Guid> unitOfWork)
 {
     public Task<Paged<Product>> PageAsync(int page)
-        => products.GetAllPagedAsync(orderBy: SortOrder<Product>.By(p => p.Name), pageIndex: page, pageSize: 20);
+        => products.GetAllPagedAsync(new Specification<Product>().OrderBy(p => p.Name), pageIndex: page, pageSize: 20);
 
     public async Task RemoveAsync(long id, Guid user)
     {
@@ -77,5 +77,6 @@ public class CatalogService(IProductRepository products, IUnitOfWork<Guid> unitO
 - [API reference](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo/api-reference.md)
 - [Writing a provider](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo/providers.md)
 - [Migrating from 8.x to 9.0](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/migration/8.x-to-9.0.md)
+- [Migrating from 9.x to 10.0](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/migration/9.x-to-10.0.md) (in progress)
 
 Source, issues and changelog: [github.com/tibor-horvath/RapidRepo](https://github.com/tibor-horvath/RapidRepo). Licensed under MIT.

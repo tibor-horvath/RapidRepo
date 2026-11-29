@@ -1,43 +1,77 @@
 # Querying
 
-Filtering, sorting, projection, paging and bulk writes. These patterns use only the provider-neutral contract; [API Reference](api-reference.md) lists every method and parameter. For EF Core specifics (eager loading, tracking, split queries, `IQueryable`, query filters), see [EF Core](../RapidRepo.EntityFrameworkCore/entity-framework-core.md).
+Specifications, filtering, sorting, projection, paging and bulk writes. These patterns use only the provider-neutral contract; [API Reference](api-reference.md) lists every method and parameter. For EF Core specifics (eager loading, tracking, split queries, `IQueryable`, query filters), see [EF Core](../RapidRepo.EntityFrameworkCore/entity-framework-core.md).
 
 ---
 
-## Filtering and sorting
+## Specifications
 
-Every multi-result query takes an optional `condition` and a `SortOrder<TEntity>`:
+A `Specification<TEntity>` describes *what* to read: which entities (its criteria) and in which order. Every query that returns, counts or checks a set of entities takes one: `Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged`, each with an async version.
 
 ```csharp
-var products = await unitOfWork.Products.GetAllAsync(
-    condition: p => p.IsActive && p.Price > 10m,
-    orderBy: SortOrder<Product>.ByDescending(p => p.Price).ThenBy(p => p.Name));
+var expensive = Specification<Product>
+    .Where(p => p.IsActive && p.Price > 10m)
+    .OrderByDescending(p => p.Price)
+    .ThenBy(p => p.Name);
+
+var products = await unitOfWork.Products.GetAllAsync(expensive);
+var count = await unitOfWork.Products.CountAsync(expensive);
 ```
 
-Conditions are expression trees, which is what lets each provider translate them for its store.
+Criteria are expression trees, which is what lets each provider translate them for its store. *How* to read (soft delete, and provider hints such as tracking and includes) stays in `ReadOptions`, and paging stays a method argument, so the same specification works for every read.
+
+A simple filter doesn't need one: condition-only calls such as `GetAll(p => p.IsActive)` or `Count(p => p.IsActive)` stay. Anything with an order or a projection uses a specification.
+
+### Naming and reusing a query
+
+Derive from `Specification<TEntity>` to give a query a name and reuse it across call sites:
+
+```csharp
+public sealed class ActiveProductsIn(long categoryId) : Specification<Product>(
+    p => p.CategoryId == categoryId && p.IsActive,
+    SortOrder<Product>.By(p => p.Name));
+
+var page = await unitOfWork.Products.GetAllPagedAsync(new ActiveProductsIn(categoryId), pageIndex: 2);
+var any = await unitOfWork.Products.AnyAsync(new ActiveProductsIn(categoryId));
+```
+
+### Combining specifications
+
+`And`, `Or` and `Not`, or the `&`, `|` and `!` operators, combine specifications into one expression. The lambda parameters are rebound, so the result translates wherever the parts do:
+
+```csharp
+var discounted = Specification<Product>.Where(p => p.Discount > 0);
+var clearance = Specification<Product>.Where(p => p.IsClearance);
+
+var deals = await unitOfWork.Products.GetAllAsync(
+    (discounted | clearance) & !Specification<Product>.Where(p => p.IsArchived));
+```
+
+The combined specification keeps the left operand's order, or takes the right one's when the left has none. Specifications are immutable: every method returns a new one.
 
 ---
 
-## Projecting to a DTO (selector)
+## Projecting to a DTO
 
-Use a `selector` expression to project results without loading the full entity:
+`Select` turns a specification into a `Specification<TEntity, TResult>` that projects each entity without loading all of it:
 
 ```csharp
 record ProductSummary(long Id, string Name, decimal Price);
 
 var summaries = await unitOfWork.Products.GetAllAsync(
-    selector: p => new ProductSummary(p.Id, p.Name, p.Price),
-    condition: p => p.IsActive,
-    orderBy: SortOrder<Product>.By(p => p.Name));
+    Specification<Product>.Where(p => p.IsActive)
+        .OrderBy(p => p.Name)
+        .Select(p => new ProductSummary(p.Id, p.Name, p.Price)));
 
 // Scalars: through GetById / GetByIds directly ...
 string? name = await unitOfWork.Products.GetByIdAsync(id, selector: p => p.Name);
 
-// ... or through an anonymous type for the overloads that also take a condition.
-var ids = (await unitOfWork.Products.GetAllAsync(selector: p => new { p.Id })).Select(x => x.Id);
+// ... or through an anonymous type in a specification (9.x requires a reference type there).
+var ids = (await unitOfWork.Products.GetAllAsync(new Specification<Product>().Select(p => new { p.Id })))
+    .Select(x => x.Id);
 ```
 
-Projections are never tracked by the provider.
+Call `Select` last: `And`, `Or`, `OrderBy` and `ThenBy` keep the projection, but the `&`, `|` and `!` operators don't. Projections are never tracked by the provider.
 
 ---
 
@@ -62,25 +96,24 @@ An empty `ids` collection returns an empty result immediately, without querying 
 
 ```csharp
 Paged<Product> page = await unitOfWork.Products.GetAllPagedAsync(
-    condition: p => p.IsActive,
-    orderBy: SortOrder<Product>.By(p => p.Name),
+    Specification<Product>.Where(p => p.IsActive).OrderBy(p => p.Name),
     pageIndex: 2,
     pageSize: 25);
 
 Console.WriteLine($"Page {page.Page} of {page.TotalPages} ({page.TotalCount} total)");
 ```
 
-**Without a sort order, paging orders by `Id`.** The order is therefore deterministic and the same on every provider, which also satisfies databases that require an `ORDER BY` for offset paging.
+**Without an order, paging orders by `Id`.** The order is therefore deterministic and the same on every provider, which also satisfies databases that require an `ORDER BY` for offset paging.
 
-Each page is a separate offset query, so a deterministic order keeps pages consistent only while the data does not change. A row inserted or deleted between two page requests shifts the offsets, and the next page then repeats or skips rows. When a caller must walk every row exactly once while others write, page by key instead (keyset paging: `condition: p => p.Id > lastId` with `SortOrder<Product>.By(p => p.Id)`), or read from a snapshot.
+Each page is a separate offset query, so a deterministic order keeps pages consistent only while the data does not change. A row inserted or deleted between two page requests shifts the offsets, and the next page then repeats or skips rows. When a caller must walk every row exactly once while others write, page by key instead (keyset paging: `Specification<Product>.Where(p => p.Id > lastId).OrderBy(p => p.Id)`), or read from a snapshot.
 
-Pass a `selector` to project each page item:
+Pass a projecting specification to project each page item:
 
 ```csharp
 Paged<ProductSummary> page = await unitOfWork.Products.GetAllPagedAsync(
-    selector: p => new ProductSummary(p.Id, p.Name, p.Price),
-    condition: p => p.IsActive,
-    orderBy: SortOrder<Product>.By(p => p.Name),
+    Specification<Product>.Where(p => p.IsActive)
+        .OrderBy(p => p.Name)
+        .Select(p => new ProductSummary(p.Id, p.Name, p.Price)),
     pageIndex: 1,
     pageSize: 25);
 ```
@@ -119,3 +152,9 @@ await unitOfWork.CommitAsync(userId: currentUserId);
 Call `UpdateRange` (or `Update`) even for entities you loaded through the same unit of work. Only change-tracking providers notice changes without it.
 
 To record the user in the audit fields, see [Auditing](auditing.md#the-current-user).
+
+---
+
+## Moving from `orderBy` and `selector` arguments
+
+The read overloads that take an `orderBy`, or a `selector` together with a `condition`, are deprecated and report warning `RRMIG002`; RapidRepo 10.0 removes them. Condition-only calls don't warn. See [Migrating from 9.x to 10.0](../migration/9.x-to-10.0.md).

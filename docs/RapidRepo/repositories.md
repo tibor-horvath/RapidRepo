@@ -97,7 +97,17 @@ When you later need a custom method, create the interface and class as normal. T
 
 ## Adding custom methods
 
-Call the inherited query methods from your repository implementation to keep custom logic inside the data layer:
+Often a named [specification](querying.md#naming-and-reusing-a-query) is all a custom query needs: callers pass it to the inherited reads, and no repository method is written at all.
+
+```csharp
+public sealed class ProductsInCategory(long categoryId) : Specification<Product>(
+    p => p.CategoryId == categoryId,
+    SortOrder<Product>.By(p => p.Name));
+
+var products = await unitOfWork.Products.GetAllAsync(new ProductsInCategory(categoryId));
+```
+
+When a method reads better, call the inherited query methods from your repository implementation to keep custom logic inside the data layer:
 
 ```csharp
 public interface IProductRepository : IRepository<Product, long>
@@ -109,14 +119,16 @@ public interface IProductRepository : IRepository<Product, long>
 public class ProductRepository(AppDbContext context) : EfRepository<Product, long>(context), IProductRepository
 {
     public Task<IEnumerable<Product>> GetByCategoryAsync(long categoryId)
-        => GetAllAsync(
-            condition: p => p.CategoryId == categoryId,
-            orderBy: SortOrder<Product>.By(p => p.Name));
+        => GetAllAsync(new ProductsInCategory(categoryId));
 
     public Task<bool> ExistsByNameAsync(string name)
         => AnyAsync(p => p.Name == name);
 }
 ```
+
+### Custom `IReadOnlyRepository` implementations
+
+The specification reads are default interface members that forward to the condition overloads, so an implementation written before they existed keeps compiling and gets them for free. A provider overrides them to read directly. In 10.0 they become ordinary members that every implementation provides.
 
 For queries the contract cannot express, the EF provider offers `Query()` and `BuildQuery()`. See [Custom queries](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#custom-queries).
 

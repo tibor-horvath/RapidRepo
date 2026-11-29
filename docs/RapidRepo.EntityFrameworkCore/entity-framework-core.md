@@ -124,19 +124,20 @@ Every read takes a `ReadOptions`. Pass an `EfReadOptions<TEntity>` for the EF Co
 | `Include` | `null` | Related data to load, e.g. `q => q.Include(p => p.Category)` |
 | `Track` | `true` | Whether returned entities are tracked. Projections, counts and existence checks are never tracked |
 | `SplitQuery` | `false` | Load collection includes through [split queries](https://learn.microsoft.com/ef/core/querying/single-split-queries) |
-| `OrderBy` | `null` | An ordering applied to the query directly. Overrides the `SortOrder` argument; use it only for orderings a `SortOrder` cannot express |
 | `IgnoreAllQueryFilters` | `false` | Bypass every global query filter, not only soft delete. The tenant filter stays and lifts itself only in a host scope; see [Tenant query filters](#tenant-query-filters) |
+| `OrderBy` | `null` | **Deprecated (`RRMIG002`), removed in 10.0.** An ordering applied to the query directly. Order with the [specification](../RapidRepo/querying.md#specifications) instead. A specification read that sets both throws `ArgumentException`; other reads still let `OrderBy` win |
 
 ```csharp
 var products = await repo.GetAllAsync(
-    condition: p => p.IsActive,
-    orderBy: SortOrder<Product>.By(p => p.Name),
-    options: new EfReadOptions<Product>
+    Specification<Product>.Where(p => p.IsActive).OrderBy(p => p.Name),
+    new EfReadOptions<Product>
     {
         Include = q => q.Include(p => p.Category).ThenInclude(c => c.Parent),
         Track = false,
     });
 ```
+
+The specification says what to read, and the options say how. Keep includes, tracking and filter bypasses in the options, not in a reusable specification, so they stay visible where the read happens.
 
 `EfReadOptions<TEntity>` is meant for repositories of `TEntity`. Passed to a repository of another entity type, or to another provider, only its `IncludeDeleted` applies.
 
@@ -144,7 +145,20 @@ var products = await repo.GetAllAsync(
 
 ## Custom queries
 
-Implement `IEfRepository<TEntity, TKey>` (or `IEfReadOnlyRepository<TEntity, TKey>`) to expose `Query(options)`, an `IQueryable<TEntity>` with the read options applied, for free-form LINQ:
+Most custom queries are a [named specification](../RapidRepo/querying.md#naming-and-reusing-a-query) passed to the inherited reads. Inside a repository class, the protected `BuildQuery(specification, options)` gives you the same pipeline (criteria, order, options, soft-delete and tenant filters) as an `IQueryable<TEntity>` to continue with LINQ:
+
+```csharp
+public class ProductRepository(AppDbContext context) : EfRepository<Product, long>(context), IProductRepository
+{
+    public Task<decimal> TotalStockValueAsync(long categoryId)
+        => BuildQuery(new ProductsInCategory(categoryId), new EfReadOptions<Product> { Track = false })
+            .SumAsync(p => p.Price * p.Stock);
+}
+```
+
+It applies the specification's criteria and order but not a projection. The older `BuildQuery(condition, orderBy, options)` is deprecated (`RRMIG002`) and removed in 10.0.
+
+To expose free-form LINQ to callers, implement `IEfRepository<TEntity, TKey>` (or `IEfReadOnlyRepository<TEntity, TKey>`) to expose `Query(options)`, an `IQueryable<TEntity>` with the read options applied, for free-form LINQ:
 
 ```csharp
 public interface IProductRepository : IEfRepository<Product, long>
@@ -164,7 +178,9 @@ public class ProductRepository(AppDbContext context) : EfRepository<Product, lon
 }
 ```
 
-Deriving from `IEfRepository<,>` ties the interface to EF Core. Keep interfaces on the neutral `IRepository<,>` when they do not need it, and use the protected `BuildQuery(condition, orderBy, options)` inside the class instead; it applies the same pipeline and stays an implementation detail.
+Deriving from `IEfRepository<,>` ties the interface to EF Core. Keep interfaces on the neutral `IRepository<,>` when they do not need it, and use the protected `BuildQuery(specification, options)` inside the class instead; it applies the same pipeline and stays an implementation detail.
+
+`Query()` is also the place for orderings a `SortOrder` cannot express, which used to need `EfReadOptions.OrderBy`.
 
 ---
 

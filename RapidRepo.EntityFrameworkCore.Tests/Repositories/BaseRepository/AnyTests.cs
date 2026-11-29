@@ -1,4 +1,5 @@
-﻿using AwesomeAssertions;
+﻿using System.Linq.Expressions;
+using AwesomeAssertions;
 using RapidRepo.EntityFrameworkCore.Tests.Repositories.TestData;
 
 namespace RapidRepo.EntityFrameworkCore.Tests.Repositories.BaseRepository;
@@ -49,7 +50,7 @@ public class AnyTests : BaseWriteRepositoryTest
     [Fact]
     public void Any_ShouldThrowArgumentNullException_WhenConditionIsNull()
     {
-        Action act = () => _sut.Any(null!);
+        Action act = () => _sut.Any((Expression<Func<Employee, bool>>)null!);
 
         act.Should().Throw<ArgumentNullException>();
     }

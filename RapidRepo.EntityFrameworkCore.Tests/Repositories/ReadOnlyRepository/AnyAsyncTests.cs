@@ -1,4 +1,5 @@
-﻿using AwesomeAssertions;
+﻿using System.Linq.Expressions;
+using AwesomeAssertions;
 using RapidRepo.EntityFrameworkCore.Tests.Repositories.TestData;
 
 namespace RapidRepo.EntityFrameworkCore.Tests.Repositories.ReadOnlyRepository;
@@ -49,7 +50,7 @@ public class AnyAsyncTests : BaseReadOnlyRepositoryTest
     [Fact]
     public async Task AnyAsync_ShouldThrowArgumentNullException_WhenConditionIsNull()
     {
-        var act = async () => await _sut.AnyAsync(null!);
+        var act = async () => await _sut.AnyAsync((Expression<Func<Employee, bool>>)null!);
 
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
