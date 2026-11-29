@@ -22,6 +22,23 @@ Criteria are expression trees, which is what lets each provider translate them f
 
 A simple filter doesn't need one: condition-only calls such as `GetAll(p => p.IsActive)` or `Count(p => p.IsActive)` stay. Anything with an order or a projection uses a specification.
 
+### Letting the repository supply the entity type
+
+`Specification<Product>.Where(...)` names the entity type, although the repository already knows it. Every read that takes a specification also takes a lambda that builds one from a `SpecificationBuilder<TEntity>`, so the type comes from the repository. This is the shortest way to write an ordered or projected query:
+
+```csharp
+var products = await unitOfWork.Products.GetAllAsync(
+    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name));
+
+var summaries = await unitOfWork.Products.GetAllPagedAsync(
+    spec => spec.OrderByDescending(p => p.Price).Select(p => new ProductSummary(p.Id, p.Name, p.Price)),
+    pageIndex: 2);
+```
+
+The builder only starts the specification, with `Where`, `OrderBy`, `OrderByDescending` or `All()`; the rest of the chain (`And`, `Or`, `ThenBy`, `Select`, …) is the ordinary `Specification<TEntity>` API. The lambda runs once per read, and the provider receives a plain specification, so both forms translate the same way. Named specifications don't need it, since `new ActiveProductsIn(categoryId)` already fixes the type.
+
+`GetAll(p => p.IsActive)` and `GetAll(spec => spec.Where(...))` are both single-lambda calls; the compiler picks the overload whose lambda body compiles. That is ambiguous (`CS0121`) only when the body fits both: when the entity itself has a member called `Where`, `OrderBy`, `OrderByDescending` or `All` that fits the call and returns `bool`, or when the body is just `default`, as in `GetAll(p => default)`. For such a call, name the parameter (`GetAll(condition: a => a.All())`, `GetAll(condition: p => default)`), type the lambda (`(SpecificationBuilder<Archive> spec) => spec.All()`), or pass `Specification<Archive>.Where(...)`.
+
 ### Naming and reusing a query
 
 Derive from `Specification<TEntity>` to give a query a name and reuse it across call sites:
@@ -59,7 +76,7 @@ The combined specification keeps the left operand's order, or takes the right on
 record ProductSummary(long Id, string Name, decimal Price);
 
 var summaries = await unitOfWork.Products.GetAllAsync(
-    Specification<Product>.Where(p => p.IsActive)
+    spec => spec.Where(p => p.IsActive)
         .OrderBy(p => p.Name)
         .Select(p => new ProductSummary(p.Id, p.Name, p.Price)));
 
@@ -67,7 +84,7 @@ var summaries = await unitOfWork.Products.GetAllAsync(
 string? name = await unitOfWork.Products.GetByIdAsync(id, selector: p => p.Name);
 
 // ... or through an anonymous type in a specification (9.x requires a reference type there).
-var ids = (await unitOfWork.Products.GetAllAsync(new Specification<Product>().Select(p => new { p.Id })))
+var ids = (await unitOfWork.Products.GetAllAsync(spec => spec.All().Select(p => new { p.Id })))
     .Select(x => x.Id);
 ```
 
@@ -96,7 +113,7 @@ An empty `ids` collection returns an empty result immediately, without querying 
 
 ```csharp
 Paged<Product> page = await unitOfWork.Products.GetAllPagedAsync(
-    Specification<Product>.Where(p => p.IsActive).OrderBy(p => p.Name),
+    spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name),
     pageIndex: 2,
     pageSize: 25);
 
@@ -111,7 +128,7 @@ Pass a projecting specification to project each page item:
 
 ```csharp
 Paged<ProductSummary> page = await unitOfWork.Products.GetAllPagedAsync(
-    Specification<Product>.Where(p => p.IsActive)
+    spec => spec.Where(p => p.IsActive)
         .OrderBy(p => p.Name)
         .Select(p => new ProductSummary(p.Id, p.Name, p.Price)),
     pageIndex: 1,

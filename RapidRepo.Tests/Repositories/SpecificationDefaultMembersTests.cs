@@ -106,6 +106,73 @@ public class SpecificationDefaultMembersTests
         act.Should().Throw<ArgumentNullException>();
     }
 
+    [Fact]
+    public async Task BuilderReads_InferTheEntityType_AndForward()
+    {
+        _repository.Any(spec => spec.Where(i => i.Rank > 3)).Should().BeTrue();
+        _repository.Count(spec => spec.All()).Should().Be(4);
+        _repository.GetFirst(spec => spec.OrderByDescending(i => i.Rank)).Name.Should().Be("d");
+        _repository.GetFirstOrDefault(spec => spec.Where(i => i.Rank > 9)).Should().BeNull();
+        _repository.GetSingle(spec => spec.Where(i => i.Rank == 2)).Name.Should().Be("b");
+        _repository.GetSingleOrDefault(spec => spec.Where(i => i.Rank == 2).Select(i => new Label(i.Name)))!
+            .Name.Should().Be("b");
+        _repository.GetAll(spec => spec.Where(i => i.Rank > 1).OrderBy(i => i.Rank)).Select(i => i.Name)
+            .Should().Equal("b", "c", "d");
+        _repository.GetAll(spec => spec.OrderBy(i => i.Rank).Select(i => new Label(i.Name))).Select(l => l.Name)
+            .Should().Equal("a", "b", "c", "d");
+        Names(_repository.GetAllPaged(spec => spec.OrderBy(i => i.Rank), pageIndex: 2, pageSize: 3)).Should().Equal("d");
+        Names(_repository.GetAllPaged(spec => spec.OrderBy(i => i.Rank).Select(i => new Label(i.Name)), 1, 2))
+            .Should().Equal("a", "b");
+
+        (await _repository.AnyAsync(spec => spec.All())).Should().BeTrue();
+        (await _repository.CountAsync(spec => spec.Where(i => i.Rank > 1))).Should().Be(3);
+        (await _repository.GetFirstAsync(spec => spec.OrderBy(i => i.Rank))).Name.Should().Be("a");
+        (await _repository.GetFirstOrDefaultAsync(spec => spec.OrderBy(i => i.Rank).Select(i => new Label(i.Name))))!
+            .Name.Should().Be("a");
+        (await _repository.GetSingleAsync(spec => spec.Where(i => i.Rank == 4))).Name.Should().Be("d");
+        (await _repository.GetSingleOrDefaultAsync(spec => spec.Where(i => i.Rank == 9))).Should().BeNull();
+        (await _repository.GetAllAsync(spec => spec.OrderByDescending(i => i.Rank))).Select(i => i.Name)
+            .Should().Equal("d", "c", "b", "a");
+        (await _repository.GetAllAsync(spec => spec.All().Select(i => new Label(i.Name)))).Should().HaveCount(4);
+        Names(await _repository.GetAllPagedAsync(spec => spec.OrderBy(i => i.Rank), 1, 1)).Should().Equal("a");
+        (await _repository.GetAllPagedAsync(spec => spec.All().Select(i => new Label(i.Name)), 1, 1))
+            .TotalCount.Should().Be(4);
+    }
+
+    [Fact]
+    public void BuilderReads_RunTheLambdaOnce()
+    {
+        var calls = 0;
+
+        _repository.GetAllPaged(spec =>
+        {
+            calls++;
+            return spec.All();
+        });
+
+        calls.Should().Be(1);
+    }
+
+    [Fact]
+    public void ANullBuilder_Throws()
+    {
+        var entities = () => _repository.GetAll((Func<SpecificationBuilder<Item>, Specification<Item>>)null!);
+        var projection = () => _repository.GetAll((Func<SpecificationBuilder<Item>, Specification<Item, Label>>)null!);
+
+        entities.Should().Throw<ArgumentNullException>().WithParameterName("build");
+        projection.Should().Throw<ArgumentNullException>().WithParameterName("build");
+    }
+
+    [Fact]
+    public void ASingleLambda_BindsToTheOverloadItsBodyFits()
+    {
+        // The condition overload, the selector overload and the builder overload all take one lambda; the compiler
+        // keeps the one whose body binds. These calls compile only if each picks exactly one.
+        _repository.GetAll(i => i.Rank > 2).Select(i => i.Name).Should().BeEquivalentTo("c", "d");
+        _repository.GetAll(i => new Label(i.Name)).Should().HaveCount(4);
+        _repository.GetAll(spec => spec.Where(i => i.Rank > 2)).Select(i => i.Name).Should().BeEquivalentTo("c", "d");
+    }
+
     private static IEnumerable<string> Names(Paged<Item> page) => page.Results.Select(i => i.Name);
 
     private static IEnumerable<string> Names(Paged<Label> page) => page.Results.Select(l => l.Name);

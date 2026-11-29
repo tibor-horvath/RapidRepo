@@ -48,7 +48,7 @@ public class SpecificationMigrationAnalyzerTests
 
         """;
 
-    private static readonly IReadOnlyList<MetadataReference> References =
+    internal static readonly IReadOnlyList<MetadataReference> References =
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
@@ -106,6 +106,10 @@ public class SpecificationMigrationAnalyzerTests
     [InlineData("repo.GetByIds(new[] { 1 }, e => e.Name);")]
     [InlineData("repo.GetAll(Specification<Employee>.Where(e => e.IsActive).OrderBy(e => e.Name));")]
     [InlineData("repo.GetAll(Specification<Employee>.Where(e => e.IsActive).Select(e => new Dto(e.Name)));")]
+    [InlineData("repo.GetAll(spec => spec.Where(e => e.IsActive).OrderBy(e => e.Name));")]
+    [InlineData("repo.GetAll(spec => spec.Where(e => e.IsActive).Select(e => new Dto(e.Name)));")]
+    [InlineData("readOnly.GetAllPaged(spec => spec.OrderBy(byName), pageIndex: 2);")]
+    [InlineData("concrete.GetAll(spec => spec.OrderByDescending(e => e.Name).Select(e => new Dto(e.Name)));")]
     [InlineData("concrete.Sort(e => e.IsActive, byName);")]
     [InlineData("concrete.GetAll(e => e.IsActive);")]
     [InlineData("concrete.GetAll(e => new Dto(e.Name));")]

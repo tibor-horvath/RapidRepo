@@ -45,7 +45,7 @@ public interface IProductRepository : IRepository<Product, long> { }
 public class CatalogService(IProductRepository products, IUnitOfWork<Guid> unitOfWork)
 {
     public Task<Paged<Product>> PageAsync(int page)
-        => products.GetAllPagedAsync(new Specification<Product>().OrderBy(p => p.Name), pageIndex: page, pageSize: 20);
+        => products.GetAllPagedAsync(spec => spec.OrderBy(p => p.Name), pageIndex: page, pageSize: 20);
 
     public async Task RemoveAsync(long id, Guid user)
     {

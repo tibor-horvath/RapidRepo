@@ -673,6 +673,207 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         return Paging.ToPage(totalCount, results, pageIndex, pageSize);
     }
 
+    // Builder reads. They are not virtual: they forward to the specification overloads above, which subclasses
+    // override. The class declares them because default interface members are not visible on class-typed receivers.
+
+    /// <inheritdoc />
+    public bool Any(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null) =>
+        Any(Build(build), options);
+
+    /// <inheritdoc />
+    public Task<bool> AnyAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        AnyAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public int Count(Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build, ReadOptions? options = null) =>
+        Count(Build(build), options);
+
+    /// <inheritdoc />
+    public Task<int> CountAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        CountAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public TEntity? GetFirstOrDefault(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null) =>
+        GetFirstOrDefault(Build(build), options);
+
+    /// <inheritdoc />
+    public TResult? GetFirstOrDefault<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetFirstOrDefault(Build(build), options);
+
+    /// <inheritdoc />
+    public Task<TEntity?> GetFirstOrDefaultAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetFirstOrDefaultAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<TResult?> GetFirstOrDefaultAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetFirstOrDefaultAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public TEntity GetFirst(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null) =>
+        GetFirst(Build(build), options);
+
+    /// <inheritdoc />
+    public TResult GetFirst<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetFirst(Build(build), options);
+
+    /// <inheritdoc />
+    public Task<TEntity> GetFirstAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetFirstAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<TResult> GetFirstAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetFirstAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public TEntity? GetSingleOrDefault(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null) =>
+        GetSingleOrDefault(Build(build), options);
+
+    /// <inheritdoc />
+    public TResult? GetSingleOrDefault<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetSingleOrDefault(Build(build), options);
+
+    /// <inheritdoc />
+    public Task<TEntity?> GetSingleOrDefaultAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetSingleOrDefaultAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<TResult?> GetSingleOrDefaultAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetSingleOrDefaultAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public TEntity GetSingle(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null) =>
+        GetSingle(Build(build), options);
+
+    /// <inheritdoc />
+    public TResult GetSingle<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetSingle(Build(build), options);
+
+    /// <inheritdoc />
+    public Task<TEntity> GetSingleAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetSingleAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<TResult> GetSingleAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetSingleAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public IEnumerable<TEntity> GetAll(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null) =>
+        GetAll(Build(build), options);
+
+    /// <inheritdoc />
+    public IEnumerable<TResult> GetAll<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetAll(Build(build), options);
+
+    /// <inheritdoc />
+    public Task<IEnumerable<TEntity>> GetAllAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetAllAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IEnumerable<TResult>> GetAllAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetAllAsync(Build(build), options, cancellationToken);
+
+    /// <inheritdoc />
+    public Paged<TEntity> GetAllPaged(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null) =>
+        GetAllPaged(Build(build), pageIndex, pageSize, options);
+
+    /// <inheritdoc />
+    public Paged<TResult> GetAllPaged<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null)
+        where TResult : class =>
+        GetAllPaged(Build(build), pageIndex, pageSize, options);
+
+    /// <inheritdoc />
+    public Task<Paged<TEntity>> GetAllPagedAsync(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        GetAllPagedAsync(Build(build), pageIndex, pageSize, options, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Paged<TResult>> GetAllPagedAsync<TResult>(
+        Func<SpecificationBuilder<TEntity>, Specification<TEntity, TResult>> build,
+        int pageIndex = 1,
+        int pageSize = 10,
+        ReadOptions? options = null,
+        CancellationToken cancellationToken = default)
+        where TResult : class =>
+        GetAllPagedAsync(Build(build), pageIndex, pageSize, options, cancellationToken);
+
     /// <summary>
     /// Builds a queryable for <typeparamref name="TEntity"/> with the standard read pipeline applied: the
     /// specification's criteria and order, and the options. Use this in custom repository methods to avoid
@@ -752,6 +953,17 @@ public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext) : 
         ReadSpecification(specification, options, ordered, allowTracking: false).Select(specification.Selector);
 
     private static readonly Specification<TEntity> AllEntities = new();
+
+    /// <summary>
+    /// Runs the lambda of a builder read once, against a fresh <see cref="SpecificationBuilder{TEntity}"/>.
+    /// </summary>
+    private static TSpecification Build<TSpecification>(Func<SpecificationBuilder<TEntity>, TSpecification> build)
+        where TSpecification : Specification<TEntity>
+    {
+        ArgumentNullException.ThrowIfNull(build);
+
+        return build(default);
+    }
 
     /// <summary>
     /// Builds a no-tracking query, for projections and aggregates.
