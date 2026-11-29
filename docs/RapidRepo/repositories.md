@@ -54,7 +54,7 @@ public class ProductRepository(AppDbContext context) : EfRepository<Product, lon
 
 See [EF Core repositories](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#repositories) for the constructor options, custom query methods, and the 8.x names that still compile.
 
-Providers build on two provider-neutral base classes in the core, `WriteRepositoryBase<TEntity, TKey>` and `UnitOfWorkBase<TUserKey>`. They hold the write and audit rules described below. See [Writing a provider](providers.md).
+Providers build on three provider-neutral base classes in the core: `ReadOnlyRepositoryBase<TEntity, TKey>`, `WriteRepositoryBase<TEntity, TKey>` and `UnitOfWorkBase<TUserKey>`. They hold the read routing and the write and audit rules described below. See [Writing a provider](providers.md).
 
 ---
 
@@ -130,12 +130,14 @@ public class ProductRepository(AppDbContext context) : EfRepository<Product, lon
 
 ### Custom `IReadOnlyRepository` implementations
 
-Every read member is an ordinary interface member, so an implementation provides all of them. The specification reads do the work; the condition, selector and builder overloads can forward to them, as `EfReadOnlyRepository` does. See [Writing a provider](providers.md#reads).
+Every read member is an ordinary interface member, so an implementation provides all of them. Derive from `ReadOnlyRepositoryBase<TEntity, TKey>` to write only the specification reads; it forwards the id, condition, selector and builder overloads to them, as `EfReadOnlyRepository` does. See [Writing a provider](providers.md#reads).
 
-A class derived from `EfReadOnlyRepository` or `EfRepository` gets every read from the base class. Override the specification reads to change how the repository reads. Each overload goes through one of two of them:
+A class derived from `EfReadOnlyRepository` or `EfRepository` gets every read from the base classes. Override the specification reads to change how the repository reads. Each overload goes through one of two of them:
 
-- the condition overload, and a builder returning `Specification<TEntity>`, go through the entity read, such as `GetAll(Specification<TEntity>? specification = null, ReadOptions? options = null)`;
-- the selector overload, and a builder ending in `Select`, go through the projecting read, such as `GetAll<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options = null)`.
+- the condition overload, a builder returning `Specification<TEntity>`, and `GetById` and `GetByIds` without a selector, go through the entity read, such as `GetAll(Specification<TEntity>? specification = null, ReadOptions? options = null)`;
+- the selector overload, a builder ending in `Select`, and `GetById` and `GetByIds` with a selector, go through the projecting read, such as `GetAll<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options = null)`.
+
+`ExistsById` goes through `Any`, `GetById` through `GetFirstOrDefault`, and `GetByIds` through `GetAll`.
 
 So to change a read, projections included, override both. Inside an override, call the base specification overload, such as `base.GetAll(specification, options)`. Calling a condition or selector overload instead, such as `base.Count(specification?.Criteria, options)`, goes back through the virtual specification read and recurses into your override.
 

@@ -18,6 +18,8 @@ Every read has an async variant (`GetByIdAsync`, `GetAllAsync`, …) that also t
 | a `Specification<TEntity, TResult>`, or a builder lambda ending in `Select` | `GetAll(spec => spec.Where(p => p.IsActive).Select(p => p.Name))` | a projection; not on `Any` and `Count` |
 | a selector | `GetAll(p => new ProductSummary(p.Id, p.Name, p.Price))` | a projection of every entity; not on `Any` and `Count` |
 
+Providers implement only the specification forms; `ReadOnlyRepositoryBase<TEntity, TKey>` supplies the others. See [Writing a provider](providers.md#reads).
+
 Anything ordered, and any projection that also filters, takes a specification. See [Specifications](querying.md#specifications) and [Letting the repository supply the entity type](querying.md#letting-the-repository-supply-the-entity-type). The 9.x overloads with an `orderBy`, or a `selector` together with a `condition`, were removed in 10.0; see [Migrating from 9.x to 10.0](../migration/9.x-to-10.0.md).
 
 ### GetById

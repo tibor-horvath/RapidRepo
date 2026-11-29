@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RapidRepo\RapidRepo.csproj" />
+    <ProjectReference Include="..\RapidRepo.Testing.Conformance\RapidRepo.Testing.Conformance.csproj" />
   </ItemGroup>
 
   <ItemGroup>
