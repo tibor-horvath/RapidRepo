@@ -37,9 +37,22 @@
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
 
     <!-- Package validation baseline: the latest release. Pack fails on any breaking change against it, so API added
-         in a minor release is protected too. Bump it after each release; a new major resets it to that major's
-         first release. Opted into per library project. -->
+         in a minor release is protected too. After each stable release, publish-nuget.yml opens an auto-merged PR
+         that moves it to the published version. Opted into per library project. -->
     <RapidRepoPackageValidationBaselineVersion>9.4.0</RapidRepoPackageValidationBaselineVersion>
+  </PropertyGroup>
+
+  <!-- A new major has no released baseline in its own line, and its breaking changes are intended: packing it against
+       the previous major's baseline would fail the release. Skip the released-baseline check when the package's major
+       is above the baseline's; once the major ships, the baseline moves to it (see above). CI passes the release tag as
+       PackageVersion, so it wins over Version. The per-PR check below keeps its own base-branch baseline. -->
+  <PropertyGroup Condition="'$(RapidRepoApiBaselineDir)' == ''">
+    <_RapidRepoPackVersion>$(PackageVersion)</_RapidRepoPackVersion>
+    <_RapidRepoPackVersion Condition="'$(_RapidRepoPackVersion)' == ''">$(Version)</_RapidRepoPackVersion>
+    <!-- The leading digits, so "10", "10.0.0" and "10.0.0-rc.1" all give 10; a version without them skips the rule. -->
+    <_RapidRepoPackMajor>$([System.Text.RegularExpressions.Regex]::Match('$(_RapidRepoPackVersion)', '^\d+').Value)</_RapidRepoPackMajor>
+    <_RapidRepoBaselineMajor>$([System.Text.RegularExpressions.Regex]::Match('$(RapidRepoPackageValidationBaselineVersion)', '^\d+').Value)</_RapidRepoBaselineMajor>
+    <DisablePackageBaselineValidation Condition="'$(_RapidRepoPackMajor)' != '' and '$(_RapidRepoBaselineMajor)' != '' and $(_RapidRepoPackMajor) &gt; $(_RapidRepoBaselineMajor)">true</DisablePackageBaselineValidation>
   </PropertyGroup>
 
   <!-- Per-PR API check (.github/workflows/api-compat.yml): CI packs the base branch into RapidRepoApiBaselineDir
