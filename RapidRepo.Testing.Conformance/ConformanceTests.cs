@@ -113,6 +113,8 @@ public static class ConformanceSessionExtensions
     public static IRepository<Invoice, int> Invoices(this IConformanceSession session) => session.Repository<Invoice, int>();
 
     public static IRepository<Payment, int> Payments(this IConformanceSession session) => session.Repository<Payment, int>();
+
+    public static IRepository<Chore, int> Chores(this IConformanceSession session) => session.Repository<Chore, int>();
 }
 
 /// <summary>A current-user provider that returns a fixed user and counts how often it is asked.</summary>

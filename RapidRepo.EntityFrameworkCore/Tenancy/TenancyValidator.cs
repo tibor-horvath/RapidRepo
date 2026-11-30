@@ -171,8 +171,10 @@ public static class TenancyValidator
         && call.Method.DeclaringType == typeof(TenantQueryFilter)
         && call.Method.Name == methodName;
 
+    /// <summary>Gets a value indicating whether <paramref name="expression"/> reads the tenant key of <paramref name="entity"/>.</summary>
     private static bool IsTenantIdOf(Expression expression, ParameterExpression entity) =>
-        StripConvert(expression) is MemberExpression { Member.Name: TenantTraits.TenantIdPropertyName } member
+        StripConvert(expression) is MemberExpression member
+        && member.Member.Name == TenantTraits.GetTenantKeyPropertyName(entity.Type)
         && StripConvert(member.Expression!) == entity;
 
     private static Expression StripConvert(Expression expression)

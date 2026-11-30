@@ -439,6 +439,66 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
             WithoutTenant().Invoices().GetAll().Select(i => i.Title).Should().BeEquivalentTo(["a"]);
     }
 
+    // ── A tenant key with a domain name ────────────────────────────────────────
+
+    [Fact]
+    public void ARenamedTenantKey_IsStamped_AndFiltered()
+    {
+        var mine = SeedChore(TenantA, "mine");
+        var theirs = SeedChore(TenantB, "theirs");
+
+        ReadChoreAsHost(mine)!.HouseholdId.Should().Be(TenantA);
+        var session = As(TenantA);
+        session.Chores().GetAll().Select(c => c.Title).Should().Equal("mine");
+        session.Chores().GetById(theirs).Should().BeNull();
+        session.Chores().Count(c => c.HouseholdId == TenantB).Should().Be(0, "queries can use the domain name");
+    }
+
+    [Fact]
+    public void ARenamedTenantKey_SetForAnotherTenant_Throws_AndWritesNothing()
+    {
+        var session = As(TenantA);
+        session.Chores().Add(new Chore { Title = "planted", HouseholdId = TenantB });
+
+        var commit = () => session.UnitOfWork.Commit();
+
+        commit.Should().Throw<TenantViolationException>().WithMessage("*HouseholdId*");
+        CountChoresAsHost().Should().Be(0);
+    }
+
+    [Fact]
+    public void ARenamedTenantKey_GuardsUpdatesAndDeletes_OfAnotherTenantsRow()
+    {
+        var theirs = SeedChore(TenantB, "theirs");
+
+        var update = As(TenantA);
+        update.Chores().Update(new Chore { Id = theirs, HouseholdId = TenantA, Title = "hijacked" });
+        ((Action)(() => update.UnitOfWork.Commit())).Should().Throw<TenantViolationException>();
+
+        var delete = As(TenantA);
+        delete.Chores().HardDelete(new Chore { Id = theirs, HouseholdId = TenantA });
+        ((Action)(() => delete.UnitOfWork.Commit())).Should().Throw<TenantViolationException>();
+
+        var row = ReadChoreAsHost(theirs)!;
+        row.Title.Should().Be("theirs");
+        row.HouseholdId.Should().Be(TenantB);
+    }
+
+    [Fact]
+    public void ChangingARenamedTenantKey_OfAnOwnEntity_Throws()
+    {
+        var mine = SeedChore(TenantA);
+        var session = As(TenantA);
+        var chore = session.Chores().GetById(mine)!;
+
+        chore.HouseholdId = TenantB;
+        session.Chores().Update(chore);
+        var commit = () => session.UnitOfWork.Commit();
+
+        commit.Should().Throw<TenantViolationException>().WithMessage("*HouseholdId was changed*");
+        ReadChoreAsHost(mine)!.HouseholdId.Should().Be(TenantA);
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────────────
 
     /// <summary>Opens a session whose provider returns <paramref name="tenantId"/>.</summary>
@@ -497,6 +557,32 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
     {
         using var host = _hostScope.BeginHostScope();
         return WithoutTenant().Payments().Count();
+    }
+
+    /// <summary>Adds a chore as <paramref name="tenantId"/> and returns its id.</summary>
+    protected int SeedChore(Guid tenantId, string title = "")
+    {
+        var chore = new Chore { Title = title };
+
+        var session = As(tenantId);
+        session.Chores().Add(chore);
+        session.UnitOfWork.Commit();
+
+        return chore.Id;
+    }
+
+    /// <summary>Reads a chore of any tenant.</summary>
+    protected Chore? ReadChoreAsHost(int id)
+    {
+        using var host = _hostScope.BeginHostScope();
+        return WithoutTenant().Chores().GetById(id);
+    }
+
+    /// <summary>Counts every tenant's chores.</summary>
+    protected long CountChoresAsHost()
+    {
+        using var host = _hostScope.BeginHostScope();
+        return WithoutTenant().Chores().Count();
     }
 
     /// <summary>Counts every tenant's invoices, deleted or not.</summary>

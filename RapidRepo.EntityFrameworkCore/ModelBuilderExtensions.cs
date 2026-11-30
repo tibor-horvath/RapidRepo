@@ -166,17 +166,18 @@ public static class ModelBuilderExtensions
             var entity = modelBuilder.Entity(entityType.ClrType);
             entity.HasQueryFilter(TenantFilterKey, BuildTenantFilter<TTenantKey>(entityType.ClrType, context));
 
-            // The commit checks the stored tenant before it writes; comparing TenantId in the UPDATE or DELETE itself
-            // makes that check hold until the write, so a row moved to another tenant in between is not written.
-            entity.Property(TenantTraits.TenantIdPropertyName).IsConcurrencyToken();
+            // The commit checks the stored tenant before it writes; comparing the tenant key in the UPDATE or DELETE
+            // itself makes that check hold until the write, so a row moved to another tenant in between is not written.
+            entity.Property(TenantTraits.GetTenantKeyPropertyName(entityType.ClrType)!).IsConcurrencyToken();
         }
 
         return modelBuilder;
     }
 
     /// <summary>
-    /// <c>e =&gt; TenantQueryFilter.IsHostScope(context) || e.TenantId == TenantQueryFilter.CurrentTenantId(context)</c>.
-    /// Both values are read through the context, which EF Core turns into query parameters evaluated per query.
+    /// <c>e =&gt; TenantQueryFilter.IsHostScope(context) || e.TenantId == TenantQueryFilter.CurrentTenantId(context)</c>,
+    /// with the entity's own tenant key in place of <c>TenantId</c>. Both values are read through the context, which
+    /// EF Core turns into query parameters evaluated per query.
     /// </summary>
     private static LambdaExpression BuildTenantFilter<TTenantKey>(Type clrType, ITenantDbContext<TTenantKey> context)
         where TTenantKey : notnull
@@ -189,7 +190,7 @@ public static class ModelBuilderExtensions
             : typeof(TTenantKey);
 
         var tenantId = Expression.Convert(
-            Expression.Property(parameter, TenantTraits.TenantIdPropertyName),
+            Expression.Property(parameter, TenantTraits.GetTenantKeyPropertyName(clrType)!),
             comparisonType);
 
         var currentTenantId = Expression.Convert(

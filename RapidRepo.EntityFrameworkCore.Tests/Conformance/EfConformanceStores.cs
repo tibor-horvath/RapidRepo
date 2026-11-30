@@ -165,6 +165,7 @@ public sealed class TenantConformanceDbContext(
         modelBuilder.Entity<Ticket>();
         modelBuilder.Entity<Invoice>();
         modelBuilder.Entity<Payment>().HasOne<Invoice>().WithMany().HasForeignKey(p => p.InvoiceId);
+        modelBuilder.Entity<Chore>();
         modelBuilder.AddSoftDeleteQueryFilters();
         modelBuilder.AddTenantQueryFilters(this);
     }

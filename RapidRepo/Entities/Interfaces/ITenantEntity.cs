@@ -1,3 +1,5 @@
+using RapidRepo.Attributes;
+
 namespace RapidRepo.Entities.Interfaces;
 
 /// <summary>
@@ -20,6 +22,11 @@ namespace RapidRepo.Entities.Interfaces;
 /// The tenant of the current request comes from the provider (for EF Core, <c>ITenantDbContext&lt;TTenantKey&gt;</c>),
 /// and can be replaced for a block of code with <see cref="Tenancy.ITenantScope{TTenantKey}.Override"/>.
 /// </para>
+/// <para>
+/// It is a ready-made tenant key: its <see cref="TenantId"/> carries <see cref="TenantKeyAttribute"/>. To keep a
+/// domain name for the key, such as <c>HouseholdId</c>, mark that property with the attribute instead, on the entity
+/// or on an interface of your own.
+/// </para>
 /// </remarks>
 /// <typeparam name="TTenantKey">The type of the tenant key, for example <see cref="Guid"/> or <see cref="string"/>.</typeparam>
 public interface ITenantEntity<TTenantKey>
@@ -28,5 +35,6 @@ public interface ITenantEntity<TTenantKey>
     /// <summary>
     /// Gets or sets the tenant the entity belongs to.
     /// </summary>
+    [TenantKey]
     TTenantKey TenantId { get; set; }
 }

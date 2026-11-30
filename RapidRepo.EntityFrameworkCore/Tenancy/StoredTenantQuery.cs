@@ -259,15 +259,15 @@ internal static class StoredTenantQuery
                 .Aggregate(Expression.OrElse);
         }
 
-        var tenantType = context.Model.FindEntityType(typeof(TRoot))!
-            .FindProperty(TenantTraits.TenantIdPropertyName)!.ClrType;
+        var tenantKey = TenantTraits.GetTenantKeyPropertyName(typeof(TRoot))!;
+        var tenantType = context.Model.FindEntityType(typeof(TRoot))!.FindProperty(tenantKey)!.ClrType;
 
         if (otherThanTenant is not null)
         {
             predicate = Expression.AndAlso(
                 predicate,
                 Expression.NotEqual(
-                    PropertyOf(TenantTraits.TenantIdPropertyName, tenantType),
+                    PropertyOf(tenantKey, tenantType),
                     Parameterized(otherThanTenant, tenantType)));
         }
 
@@ -275,7 +275,7 @@ internal static class StoredTenantQuery
             typeof(object),
             keyProperties
                 .Select(p => (Expression)Expression.Convert(PropertyOf(p.Name, p.ClrType), typeof(object)))
-                .Append(Expression.Convert(PropertyOf(TenantTraits.TenantIdPropertyName, tenantType), typeof(object))));
+                .Append(Expression.Convert(PropertyOf(tenantKey, tenantType), typeof(object))));
 
         return context.Set<TRoot>()
             .IgnoreQueryFilters()

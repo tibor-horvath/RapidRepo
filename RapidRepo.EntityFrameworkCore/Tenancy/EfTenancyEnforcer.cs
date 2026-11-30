@@ -136,5 +136,5 @@ internal static class EfTenancyEnforcer
     }
 
     private static void PinTenant(EntityEntry entry, object tenantId) =>
-        entry.Property(TenantTraits.TenantIdPropertyName).OriginalValue = tenantId;
+        entry.Property(TenantTraits.GetTenantKeyPropertyName(entry.Metadata.ClrType)!).OriginalValue = tenantId;
 }

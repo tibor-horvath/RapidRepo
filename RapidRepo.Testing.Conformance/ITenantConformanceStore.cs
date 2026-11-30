@@ -4,8 +4,8 @@ namespace RapidRepo.Testing.Conformance;
 
 /// <summary>
 /// What a provider that supports multi-tenancy supplies to run <see cref="TenantConformanceTests{TStore}"/>: a store
-/// that also holds <see cref="Invoice"/> and <see cref="Payment"/>, isolated by tenant the way the provider normally
-/// sets that up (for EF Core, <c>AddTenantQueryFilters(this)</c> on a context that implements
+/// that also holds <see cref="Invoice"/>, <see cref="Payment"/> and <see cref="Chore"/>, isolated by tenant the way the
+/// provider normally sets that up (for EF Core, <c>AddTenantQueryFilters(this)</c> on a context that implements
 /// <c>ITenantDbContext&lt;Guid&gt;</c>). <see cref="Payment.InvoiceId"/> is mapped as a foreign key to
 /// <see cref="Invoice"/>.
 /// </summary>
