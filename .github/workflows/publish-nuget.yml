@@ -34,3 +34,114 @@ jobs:
         with:
           dotnet-version: "11.0.x"
           nuget-user: ${{ vars.NUGET_USER }}
+
+  # Moves the package validation baseline (Directory.Build.props) to the version just
+  # published, so the next release is checked against it. It can't be bumped together with
+  # <Version> in the release PR: validation downloads the baseline from nuget.org, and the
+  # version being released isn't there yet. Opens a PR and queues it for auto-merge; GitHub
+  # merges it once the required checks pass.
+  #
+  # Stable releases only: a prerelease isn't a baseline for the next stable version. The
+  # branch push and PR use GH_TOKEN (as release-please does), because events from
+  # GITHUB_TOKEN start no workflows: the PR would get no CI and the merge no Build/Release
+  # run. The approval uses GITHUB_TOKEN, the github-actions bot, since nobody can approve
+  # their own PR (needs "Allow GitHub Actions to create and approve pull requests", which
+  # Dependabot auto-merge already relies on).
+  bump-baseline:
+    name: Bump package validation baseline
+    needs: publish
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write # approve with the github-actions bot
+    env:
+      VERSION: ${{ github.event.release.tag_name }}
+      BASE: ${{ github.event.repository.default_branch }}
+      PROPS: Directory.Build.props
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          token: ${{ secrets.GH_TOKEN }}
+
+      - name: Decide whether the baseline moves
+        id: check
+        run: |
+          set -euo pipefail
+          VERSION="${VERSION#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$VERSION' is not a stable MAJOR.MINOR.PATCH version."
+            exit 1
+          fi
+          current=$(sed -nE 's#.*<RapidRepoPackageValidationBaselineVersion>([^<]+)</RapidRepoPackageValidationBaselineVersion>.*#\1#p' "$PROPS")
+          if [ -z "$current" ]; then
+            echo "::error::No RapidRepoPackageValidationBaselineVersion in $PROPS."
+            exit 1
+          fi
+          # Never move it backwards, e.g. for a patch to an older line released later.
+          if [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n1)" != "$VERSION" ] || [ "$current" = "$VERSION" ]; then
+            echo "Baseline $current is already at or above $VERSION; nothing to do."
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Baseline $current -> $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "bump=true" >> "$GITHUB_OUTPUT"
+
+      # nuget.org indexes a new version minutes after the push. The PR's own pack would
+      # fail to restore the baseline before then, so wait for every validated package.
+      - name: Wait for the packages on nuget.org
+        if: steps.check.outputs.bump == 'true'
+        env:
+          NEW: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          mapfile -t ids < <(grep -l '<EnablePackageValidation>true</EnablePackageValidation>' src/*/*.csproj | xargs -n1 basename | sed 's/\.csproj$//')
+          [ "${#ids[@]}" -gt 0 ] || { echo "::error::No project opts into package validation."; exit 1; }
+          for id in "${ids[@]}"; do
+            lower=$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')
+            for attempt in $(seq 1 60); do
+              if curl -fsS "https://api.nuget.org/v3-flatcontainer/$lower/index.json" | jq -e --arg v "$NEW" '.versions | index($v)' > /dev/null; then
+                echo "$id $NEW is available."
+                continue 2
+              fi
+              echo "$id $NEW not on nuget.org yet (attempt $attempt/60)."
+              sleep 30
+            done
+            echo "::error::$id $NEW did not appear on nuget.org within 30 minutes."
+            exit 1
+          done
+
+      - name: Open the PR and queue auto-merge
+        if: steps.check.outputs.bump == 'true'
+        env:
+          NEW: ${{ steps.check.outputs.version }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch="build/package-validation-baseline-$NEW"
+          title="build(nuget): set the package validation baseline to $NEW"
+          sed -i -E "s#(<RapidRepoPackageValidationBaselineVersion>)[^<]+(</RapidRepoPackageValidationBaselineVersion>)#\1$NEW\2#" "$PROPS"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "$title"
+          # --force: a re-run of this job replaces its own earlier branch.
+          git push --force origin "$branch"
+          pr=$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number')
+          if [ -z "$pr" ]; then
+            gh pr create --base "$BASE" --head "$branch" --title "$title" --body "$(printf '%s\n\n%s\n' \
+              "## Why" \
+              "RapidRepo $NEW is on nuget.org, so the next release's package validation (Directory.Build.props) compares against it. Opened by publish-nuget.yml after the $NEW release.")"
+            pr=$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number')
+          fi
+          gh pr merge "$pr" --auto --squash
+          echo "pr=$pr" >> "$GITHUB_ENV"
+
+      - name: Approve
+        if: steps.check.outputs.bump == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr review "$pr" --approve --body "Baseline bump after a published release."
