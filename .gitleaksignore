@@ -1,0 +1,7 @@
+# gitleaks findings reviewed and confirmed as false positives. One fingerprint per line:
+# <commit>:<path>:<rule>:<line>. Full-history scans (a new branch, a forced scan) report
+# a finding at the commit that introduced it, so the fingerprint pins that commit.
+
+# Roslyn code-fix equivalence key ("RRMIG002.Explicit"), not a credential. generic-api-key
+# matches any high-entropy string assigned to a name ending in "Key".
+4940e2055831b4cad07d8a4eb50d49e5764dde8a:RapidRepo.Analyzers.CodeFixes/SpecificationRewriteCodeFixProvider.cs:generic-api-key:23
