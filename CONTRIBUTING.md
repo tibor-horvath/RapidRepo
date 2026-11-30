@@ -19,18 +19,22 @@ dotnet test RapidRepo.sln
 
 ## Repository layout
 
+The shipped packages are under `src/`, and the tests under `tests/`. `RapidRepo.sln` and `Directory.Build.props` stay at the root.
+
 | Project | Purpose |
 |---|---|
-| `RapidRepo` | Provider-neutral contracts and base classes. Must stay free of dependencies |
-| `RapidRepo.EntityFrameworkCore` | The EF Core provider |
-| `RapidRepo.Extensions.DependencyInjection` | `AddRapidRepo` and assembly scanning |
-| `RapidRepo.SourceGenerators` | The `[GenerateUnitOfWork]` source generator |
-| `RapidRepo.Testing.Conformance` | Provider-neutral xUnit tests that define the contract (not published) |
-| `*.Tests` | Tests for each project; `RapidRepo.EntityFrameworkCore.Tests/Conformance` runs the conformance suite against EF Core |
+| `src/RapidRepo` | Provider-neutral contracts and base classes. Must stay free of dependencies |
+| `src/RapidRepo.Analyzers` | Roslyn analyzers, packed into the `RapidRepo` package |
+| `src/RapidRepo.Analyzers.CodeFixes` | Code fixes for those analyzers, packed next to them |
+| `src/RapidRepo.EntityFrameworkCore` | The EF Core provider |
+| `src/RapidRepo.Extensions.DependencyInjection` | `AddRapidRepo` and assembly scanning |
+| `src/RapidRepo.SourceGenerators` | The `[GenerateUnitOfWork]` source generator |
+| `tests/RapidRepo.Testing.Conformance` | Provider-neutral xUnit tests that define the contract (not published) |
+| `tests/*.Tests` | Tests for each project; `tests/RapidRepo.EntityFrameworkCore.Tests/Conformance` runs the conformance suite against EF Core |
 
 ## Guidelines for changes
 
-- **Behaviour belongs in the conformance suite.** If a change affects write, soft-delete, audit, concurrency, transaction or query behaviour, add or update a test in `RapidRepo.Testing.Conformance` so every provider is held to it, not only EF Core.
+- **Behaviour belongs in the conformance suite.** If a change affects write, soft-delete, audit, concurrency, transaction or query behaviour, add or update a test in `tests/RapidRepo.Testing.Conformance` so every provider is held to it, not only EF Core.
 - **Keep the contracts provider-neutral.** No EF Core (or other store) types in the `RapidRepo` package.
 - **Update the docs.** Public API and behaviour changes need a matching change under [`docs/`](docs/README.md), and XML doc comments on public members.
 - **Breaking changes** need a note in the [migration guide](docs/migration/) and a `!` in the PR title (see below).

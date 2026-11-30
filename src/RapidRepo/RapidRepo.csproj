@@ -13,8 +13,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="RapidRepo.Tests" />
-    <None Include="..\docs\nuget\RapidRepo.md" Pack="true" PackagePath="\" Visible="false" />
-    <None Include="..\assets\icon.png" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\..\docs\nuget\RapidRepo.md" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\..\assets\icon.png" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
   <!-- The RRMIG002 migration analyzer ships inside this package, so every consumer of the read contract gets it. -->

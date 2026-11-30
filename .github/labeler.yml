@@ -3,20 +3,28 @@
 
 "area: core":
   - changed-files:
-      - any-glob-to-any-file: ["RapidRepo/**", "RapidRepo.Tests/**", "RapidRepo.Testing.Conformance/**"]
+      - any-glob-to-any-file:
+          [
+            "src/RapidRepo/**",
+            "src/RapidRepo.Analyzers/**",
+            "src/RapidRepo.Analyzers.CodeFixes/**",
+            "tests/RapidRepo.Tests/**",
+            "tests/RapidRepo.Analyzers.Tests/**",
+            "tests/RapidRepo.Testing.Conformance/**",
+          ]
 
 "area: ef-core":
   - changed-files:
-      - any-glob-to-any-file: ["RapidRepo.EntityFrameworkCore/**", "RapidRepo.EntityFrameworkCore.Tests/**"]
+      - any-glob-to-any-file: ["src/RapidRepo.EntityFrameworkCore/**", "tests/RapidRepo.EntityFrameworkCore.Tests/**"]
 
 "area: dependency-injection":
   - changed-files:
       - any-glob-to-any-file:
-          ["RapidRepo.Extensions.DependencyInjection/**", "RapidRepo.Extensions.DependencyInjection.Tests/**"]
+          ["src/RapidRepo.Extensions.DependencyInjection/**", "tests/RapidRepo.Extensions.DependencyInjection.Tests/**"]
 
 "area: source-generators":
   - changed-files:
-      - any-glob-to-any-file: ["RapidRepo.SourceGenerators/**", "RapidRepo.SourceGenerators.Tests/**"]
+      - any-glob-to-any-file: ["src/RapidRepo.SourceGenerators/**", "tests/RapidRepo.SourceGenerators.Tests/**"]
 
 documentation:
   - changed-files:

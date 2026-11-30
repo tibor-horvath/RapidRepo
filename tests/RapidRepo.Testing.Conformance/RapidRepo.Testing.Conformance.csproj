@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\RapidRepo\RapidRepo.csproj" />
+    <ProjectReference Include="..\..\src\RapidRepo\RapidRepo.csproj" />
   </ItemGroup>
 
 </Project>
