@@ -147,8 +147,10 @@ public static class TenantTraits
     }
 
     /// <summary>
-    /// Rejects a generic key interface implemented with more than one type argument, such as
-    /// <c>ITenantEntity&lt;Guid&gt;</c> and <c>ITenantEntity&lt;int&gt;</c>: an entity has one tenant key type.
+    /// Rejects a generic key interface implemented more than once with keys of different types, such as
+    /// <c>ITenantEntity&lt;Guid&gt;</c> and <c>ITenantEntity&lt;int&gt;</c>: an entity has one tenant key type. Closed
+    /// forms whose keys have the same type, such as <c>IOwned&lt;int&gt;</c> and <c>IOwned&lt;string&gt;</c> with one
+    /// <c>Guid HouseholdId</c>, share one key and are accepted.
     /// </summary>
     private static void EnsureKeyInterfacesNotRepeated(Type entityType)
     {
@@ -156,7 +158,7 @@ public static class TenantTraits
             .GetInterfaces()
             .Where(i => i.IsGenericType && MarkedKeys(i).Any())
             .GroupBy(i => i.GetGenericTypeDefinition())
-            .FirstOrDefault(g => g.Count() > 1);
+            .FirstOrDefault(g => g.SelectMany(i => MarkedKeys(i).Select(k => (k.Name, k.PropertyType))).Distinct().Count() > 1);
 
         if (repeated is null)
             return;

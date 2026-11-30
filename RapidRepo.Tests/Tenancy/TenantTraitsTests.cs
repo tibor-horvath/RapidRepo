@@ -103,6 +103,24 @@ public class TenantTraitsTests
         public Guid HouseholdId { get; set; }
     }
 
+    /// <summary>A generic interface whose key doesn't depend on its type argument.</summary>
+    public interface IOwned<T>
+    {
+        [TenantKey]
+        Guid HouseholdId { get; set; }
+
+        T? Tag { get; }
+    }
+
+    private sealed class OwnedTwice : BaseEntity<int>, IOwned<int>, IOwned<string>
+    {
+        public Guid HouseholdId { get; set; }
+
+        int IOwned<int>.Tag => 0;
+
+        string? IOwned<string>.Tag => null;
+    }
+
     private sealed class InterfaceAndClassKeys : BaseEntity<int>, IHouseholdOwned
     {
         public Guid HouseholdId { get; set; }
@@ -152,6 +170,7 @@ public class TenantTraitsTests
     [InlineData(typeof(MarkedTwice), "HouseholdId", typeof(Guid))]
     [InlineData(typeof(TenantIdMarkedToo), "TenantId", typeof(Guid))]
     [InlineData(typeof(TwoInterfacesOneProperty), "HouseholdId", typeof(Guid))]
+    [InlineData(typeof(OwnedTwice), "HouseholdId", typeof(Guid))]
     public void TheTenantKey_IsTheMarkedProperty_OnTheClassOrAnInterface(Type entityType, string name, Type keyType)
     {
         TenantTraits.IsTenantEntity(entityType).Should().BeTrue();

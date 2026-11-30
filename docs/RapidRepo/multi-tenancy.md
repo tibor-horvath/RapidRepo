@@ -100,7 +100,7 @@ The entity gets every rule on this page: the read filter, stamping, the update a
 - An entity has exactly one tenant key, on the class or on one of its interfaces, with a public getter and setter. An interface key is implemented with a public property of the same name: EF Core can't map an explicit implementation. The key can't be a nullable value type such as `Guid?`: an unset key is its default value, which the commit stamps. An `ITenantEntity<TTenantKey>` already has `TenantId` as its key, so don't mark another property there.
 - The key's type must be the context's tenant key type, as for `TenantId`.
 - Entities with different key names can share one model and refer to each other. A composite foreign key maps the dependent's key to the principal's, such as `(HouseholdId, InvoiceId)` to `(TenantId, Id)`.
-- Two keys, an explicitly implemented key, a nullable key, or a key of another type than the context's stops the model from building, with a message that names the problem.
+- Two keys, an explicitly implemented key, a nullable key, or a key of another type than the context's is an error with a message that names the problem. When `OnModelCreating` calls `AddTenantQueryFilters`, it stops the model from building; otherwise, the [tenancy validation](#validation) reports it when it checks the built model.
 
 > **One attribute can isolate many tables.** Every entity that implements a key interface becomes a tenant entity: filtered, stamped and guarded. Adding `[TenantKey]` to an interface many entities already implement changes what each of those tables returns, so review which entities implement it. The model lists them, and `TenancyValidator` checks each one.
 
