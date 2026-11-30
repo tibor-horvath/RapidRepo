@@ -4,8 +4,8 @@
     <TargetFrameworks>$(RapidRepoLibraryTargetFrameworks)</TargetFrameworks>
     <PackageReadmeFile>RapidRepo.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
-    <Description>Provider-neutral Repository and Unit of Work contracts for .NET with built-in auditing, soft delete, optimistic concurrency, paging and transactions. No dependencies; add a provider such as RapidRepo.EntityFrameworkCore.</Description>
-    <PackageTags>$(PackageTags);auditing;soft-delete;paging;optimistic-concurrency;ddd</PackageTags>
+    <Description>Provider-neutral Repository and Unit of Work contracts for .NET: specification-based reads with offset and keyset paging, auditing, soft delete, multi-tenancy, optimistic concurrency and transactions. Ships Roslyn analyzers with code fixes for upgrading. No dependencies; add a provider such as RapidRepo.EntityFrameworkCore.</Description>
+    <PackageTags>$(PackageTags);auditing;soft-delete;paging;keyset-pagination;specification;multi-tenancy;optimistic-concurrency;ddd</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnablePackageValidation>true</EnablePackageValidation>
     <PackageValidationBaselineVersion>$(RapidRepoPackageValidationBaselineVersion)</PackageValidationBaselineVersion>

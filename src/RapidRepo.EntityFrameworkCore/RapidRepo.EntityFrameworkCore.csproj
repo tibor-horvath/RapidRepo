@@ -4,8 +4,8 @@
     <TargetFrameworks>$(RapidRepoLibraryTargetFrameworks)</TargetFrameworks>
     <PackageReadmeFile>RapidRepo.EntityFrameworkCore.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
-    <Description>Entity Framework Core provider for RapidRepo: generic repositories and a Unit of Work over your DbContext, with audit stamping, soft-delete query filters, optimistic concurrency and retry-safe transactions.</Description>
-    <PackageTags>$(PackageTags);efcore;entity-framework-core;entityframework;orm;soft-delete;auditing</PackageTags>
+    <Description>Entity Framework Core provider for RapidRepo: generic repositories and a Unit of Work over your DbContext that run specifications as IQueryable, with audit stamping, soft-delete and tenant query filters, optimistic concurrency and retry-safe transactions.</Description>
+    <PackageTags>$(PackageTags);efcore;entity-framework-core;entityframework;orm;soft-delete;auditing;multi-tenancy</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnablePackageValidation>true</EnablePackageValidation>
     <PackageValidationBaselineVersion>$(RapidRepoPackageValidationBaselineVersion)</PackageValidationBaselineVersion>
