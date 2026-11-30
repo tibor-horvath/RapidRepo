@@ -1,5 +1,33 @@
 # Changelog
 
+## [10.0.0](https://github.com/tibor-horvath/RapidRepo/compare/9.6.0...10.0.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **efcore:** code that still uses an 8.x name stops compiling (CS0246). Rename it to its Ef* type and add using RapidRepo.EntityFrameworkCore;. A unit of work interface that extends IDisposable stops compiling once its class derives from EfUnitOfWork<TUserKey>: remove IDisposable from the interface or implement Dispose(). Code that builds on 9.x without RRMIG001 warnings is not affected.
+* **repositories:** Count and CountAsync return long (Task<long>); code that stores a count in an int no longer compiles. Custom providers implement Max, MaxAsync, Min and MinAsync, and return long from their Count overrides; GetAllPaged is no longer abstract. Specifications that are windowed can't change their criteria or order.
+* **dtos:** make Paged<T> immutable and widen TotalCount to long ([#189](https://github.com/tibor-horvath/RapidRepo/issues/189))
+* **repositories:** the id reads now go through the specification reads. A repository that overrides Any, GetFirstOrDefault or GetAll with a specification (for example to add includes) now also changes ExistsById, GetById and GetByIds. Override the id read to keep its old behaviour. Subclasses that declare their own Matching, Projecting, Build, ById or ByIds now get a CS0108 hiding warning.
+* **repositories:** replace condition/orderBy/selector reads with specifications ([#184](https://github.com/tibor-horvath/RapidRepo/issues/184))
+* **repositories:** a read called with a single lambda whose body fits both a condition and a specification builder no longer compiles (CS0121). This happens when the entity has its own bool-returning member named Where, OrderBy, OrderByDescending or All, as in `GetAll(a => a.All())`, or when the body is `default`, as in `GetAll(p => default)`. Name the parameter (`GetAll(condition: p => default)`), type the lambda (`(SpecificationBuilder<Archive> spec) => spec.All()`), or pass `Specification<Archive>.Where(...)`.
+
+### Features
+
+* **analyzers:** add a code fix that rewrites RRMIG002 reads as specifications ([#196](https://github.com/tibor-horvath/RapidRepo/issues/196)) ([4940e20](https://github.com/tibor-horvath/RapidRepo/commit/4940e2055831b4cad07d8a4eb50d49e5764dde8a))
+* **dtos:** make Paged&lt;T&gt; immutable and widen TotalCount to long ([#189](https://github.com/tibor-horvath/RapidRepo/issues/189)) ([502eb12](https://github.com/tibor-horvath/RapidRepo/commit/502eb129ad26a842414282725209006034686f16))
+* **efcore:** remove the obsolete 8.x type names (RRMIG001) ([#194](https://github.com/tibor-horvath/RapidRepo/issues/194)) ([df360c2](https://github.com/tibor-horvath/RapidRepo/commit/df360c2fdc105fadd54e0ccc7c225e7e641ae7e4))
+* **repositories:** add ReadOnlyRepositoryBase&lt;TEntity, TKey&gt; so providers implement only the specification reads ([#188](https://github.com/tibor-horvath/RapidRepo/issues/188)) ([d911ec2](https://github.com/tibor-horvath/RapidRepo/commit/d911ec20e7862d6402df9f7b6caf3914e5eb38c5))
+* **repositories:** add windows, Distinct, Max/Min, slices and keyset paging to the read contract ([#193](https://github.com/tibor-horvath/RapidRepo/issues/193)) ([1635535](https://github.com/tibor-horvath/RapidRepo/commit/163553532fcb7e6e62dc0789d8f63d4e6742dd85))
+* **repositories:** infer the entity type in specification reads with builder-lambda overloads ([#180](https://github.com/tibor-horvath/RapidRepo/issues/180)) ([5177339](https://github.com/tibor-horvath/RapidRepo/commit/51773397b9b3cc38e524cc4b9c3dd6f4e442c04a))
+* **repositories:** replace condition/orderBy/selector reads with specifications ([#184](https://github.com/tibor-horvath/RapidRepo/issues/184)) ([eb19d61](https://github.com/tibor-horvath/RapidRepo/commit/eb19d61e699d9b2b6069175bc6d06a32b23618ac))
+* **tenancy:** let a tenant entity name its tenant key with [TenantKey] ([#197](https://github.com/tibor-horvath/RapidRepo/issues/197)) ([ca6912e](https://github.com/tibor-horvath/RapidRepo/commit/ca6912e02b3f2bceafba049ca1cf2360325e0e07))
+
+
+### Performance Improvements
+
+* **efcore:** parameterize the stored-tenant query instead of inlining keys and tenant as SQL literals ([#191](https://github.com/tibor-horvath/RapidRepo/issues/191)) ([5cd6971](https://github.com/tibor-horvath/RapidRepo/commit/5cd6971d60562773d6b7fca71dcd4d8d0aa4c7e3))
+
 ## [9.6.0](https://github.com/tibor-horvath/RapidRepo/compare/9.5.0...9.6.0) (2026-11-29)
 
 
