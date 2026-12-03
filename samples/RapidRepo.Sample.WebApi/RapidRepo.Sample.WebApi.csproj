@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- A runnable ASP.NET Core minimal API that wires RapidRepo together the way an application would. It references
+       the library projects rather than the NuGet packages, so it always builds against the code on this branch and a
+       breaking change shows up here as a compile error. Not packed or published. -->
+  <PropertyGroup>
+    <TargetFramework>$(RapidRepoSampleTargetFramework)</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>RapidRepo.Sample</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- In an application: <PackageReference Include="RapidRepo.EntityFrameworkCore" Version="..." /> -->
+    <ProjectReference Include="..\..\src\RapidRepo.EntityFrameworkCore\RapidRepo.EntityFrameworkCore.csproj" />
+
+    <!-- In an application:
+         <PackageReference Include="RapidRepo.SourceGenerators" Version="..." PrivateAssets="all" /> -->
+    <ProjectReference Include="..\..\src\RapidRepo.SourceGenerators\RapidRepo.SourceGenerators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

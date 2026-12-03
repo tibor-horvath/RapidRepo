@@ -13,6 +13,8 @@
     <RapidRepoLibraryTargetFrameworks>net10.0;net11.0</RapidRepoLibraryTargetFrameworks>
     <!-- Target framework for the test projects. -->
     <RapidRepoTestTargetFramework>net11.0</RapidRepoTestTargetFramework>
+    <!-- Target framework for the sample applications under samples/. -->
+    <RapidRepoSampleTargetFramework>net11.0</RapidRepoSampleTargetFramework>
 
     <!-- Every public and protected member of a shipped package needs XML docs; use <inheritdoc /> on members that
          implement or override a documented one. Only fires in projects with GenerateDocumentationFile. -->
