@@ -1,0 +1,66 @@
+@baseUrl = http://localhost:5180
+@user = 11111111-1111-1111-1111-111111111111
+
+### A page of products, most expensive first
+GET {{baseUrl}}/products?sort=price&desc=true&size=3
+
+### A custom repository method, through the generated Products property
+GET {{baseUrl}}/products/low-stock?threshold=5
+
+### One product; note the ETag
+GET {{baseUrl}}/products/1
+
+### Writes need a user: without the header this returns 401
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{ "name": "Espresso cup", "categoryId": 1, "price": 7, "stock": 20 }
+
+### Create; CreatedBy is the X-User-Id user
+POST {{baseUrl}}/products
+X-User-Id: {{user}}
+Content-Type: application/json
+
+{ "name": "Espresso cup", "categoryId": 1, "price": 7, "stock": 20 }
+
+### Update with the ETag from the GET; send it again and it returns 412
+PUT {{baseUrl}}/products/1
+X-User-Id: {{user}}
+If-Match: "0"
+Content-Type: application/json
+
+{ "name": "Enamel mug, large", "categoryId": 1, "price": 13, "stock": 40 }
+
+### Soft delete
+DELETE {{baseUrl}}/products/2
+X-User-Id: {{user}}
+
+### Deleted products, with who deleted them
+GET {{baseUrl}}/products/trash
+
+### Restore
+POST {{baseUrl}}/products/2/restore
+X-User-Id: {{user}}
+
+### Place an order: two commits in one transaction
+POST {{baseUrl}}/orders
+X-User-Id: {{user}}
+Content-Type: application/json
+
+{
+  "customerId": "22222222-2222-2222-2222-222222222222",
+  "lines": [ { "productId": 3, "quantity": 2 }, { "productId": 4, "quantity": 1 } ]
+}
+
+### Out of stock: 409, and the stock of product 3 is not reduced
+POST {{baseUrl}}/orders
+X-User-Id: {{user}}
+Content-Type: application/json
+
+{
+  "customerId": "22222222-2222-2222-2222-222222222222",
+  "lines": [ { "productId": 3, "quantity": 1 }, { "productId": 5, "quantity": 99 } ]
+}
+
+### The order and its lines
+GET {{baseUrl}}/orders/1

@@ -26,6 +26,7 @@ New to RapidRepo? Start with the [Quick Start](../README.md#quick-start), then r
 | Page | What it covers |
 |---|---|
 | [Recipes](RapidRepo/recipes.md) | End-to-end ASP.NET Core examples: a paged admin grid, optional search filters, an infinite-scroll feed, `ETag`/`If-Match` edits, an order in a transaction, a trash bin, a job over every tenant, exception mapping, testing with a fixed clock |
+| [Sample web API](../samples/RapidRepo.Sample.WebApi) | A runnable ASP.NET Core app with several of these recipes, a generated unit of work and a custom repository |
 
 ## Reference
 
