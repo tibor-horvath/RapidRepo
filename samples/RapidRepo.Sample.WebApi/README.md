@@ -2,7 +2,7 @@
 
 A small ASP.NET Core minimal API that uses RapidRepo the way an application would: an EF Core `DbContext`, a [generated unit of work](../../docs/RapidRepo.SourceGenerators/generate-unit-of-work.md), a custom repository, auditing with the request's user, soft delete, optimistic concurrency and a transaction across several commits.
 
-It uses an in-memory SQLite database, so it needs no setup and starts with fresh seed data on every run.
+It uses a named, shared-cache in-memory SQLite database with a separate connection per context and a keeper connection for the app lifetime. It needs no setup and starts with fresh seed data on every run.
 
 ## Run it
 

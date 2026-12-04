@@ -6,13 +6,16 @@ using RapidRepo.Sample.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// An in-memory SQLite database that lives as long as this connection, so the sample needs no setup and starts
-// fresh on every run. A real application registers its database the usual way, for example
-// options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()).
-var connection = new SqliteConnection("DataSource=:memory:");
-connection.Open();
-builder.Services.AddSingleton(connection);
-builder.Services.AddDbContext<ShopDbContext>(options => options.UseSqlite(connection));
+// The named in-memory database is shared by each context's connection. Keep a separate connection open for
+// the application lifetime so it survives between requests and starts fresh on every run.
+var connectionString = "Data Source=RapidRepoSample;Mode=Memory;Cache=Shared";
+builder.Services.AddSingleton<SqliteConnection>(_ =>
+{
+    var keepAliveConnection = new SqliteConnection(connectionString);
+    keepAliveConnection.Open();
+    return keepAliveConnection;
+});
+builder.Services.AddDbContext<ShopDbContext>(options => options.UseSqlite(connectionString));
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddRapidRepo(options =>
@@ -36,6 +39,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<RapidRepoExceptionHandler>();
 
 var app = builder.Build();
+_ = app.Services.GetRequiredService<SqliteConnection>();
 
 app.UseExceptionHandler();
 
