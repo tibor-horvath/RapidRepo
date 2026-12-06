@@ -1,0 +1,58 @@
+name: Create major release branch
+
+# Creates release-N.x from the N.0.0 tag, so N.y.z maintenance releases can ship
+# from it while master moves on. Runs when a stable release is published; run it
+# by hand to create the branch for a major published before this workflow existed.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published N.0.0 release tag to branch from, e.g. 10.0.0
+        required: true
+        type: string
+
+# The push uses GH_TOKEN, not GITHUB_TOKEN: events from GITHUB_TOKEN start no
+# workflows, and the new branch needs its Build and Release runs.
+permissions:
+  contents: read
+
+jobs:
+  create-branch:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TAG_NAME: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - name: Check the tag
+        id: check
+        run: |
+          if [[ ! "$TAG_NAME" =~ ^([0-9]+)\.0\.0$ ]]; then
+            echo "Release $TAG_NAME is not a major x.0.0 release; no branch created."
+            echo "create=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "branch=release-${BASH_REMATCH[1]}.x" >> "$GITHUB_OUTPUT"
+          echo "create=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        if: steps.check.outputs.create == 'true'
+        with:
+          ref: refs/tags/${{ env.TAG_NAME }}
+          token: ${{ secrets.GH_TOKEN }}
+          fetch-depth: 1
+
+      - name: Create branch for stable major release
+        if: steps.check.outputs.create == 'true'
+        env:
+          BRANCH: ${{ steps.check.outputs.branch }}
+        run: |
+          if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" >/dev/null; then
+            echo "Branch $BRANCH already exists; leaving it unchanged."
+            exit 0
+          fi
+
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "Created $BRANCH from $TAG_NAME."

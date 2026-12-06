@@ -54,6 +54,26 @@ jobs:
           echo "::error title=Missing migration note::The PR title marks a breaking change ('!'), but nothing under docs/migration/ changed. Add upgrade notes for it there."
           exit 1
 
+  # A release-N.x branch only ships N.y.z releases. A `!` there would make
+  # release-please propose (N+1).0.0, which clashes with master's next major.
+  maintenance-branch:
+    name: Maintenance branch
+    if: github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.base.ref, 'release-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: No breaking changes on a release branch
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if printf '%s' "$PR_TITLE" | grep -Eq '^[a-z]+(\([^)]*\))?!:'; then
+            echo "::error title=Breaking change on a release branch::$BASE_REF is a maintenance branch, so it can't take a breaking change ('!'). Target master instead."
+            exit 1
+          fi
+          echo "Not a breaking change; fine for $BASE_REF."
+
   workflows:
     name: Workflow lint
     if: github.event_name == 'pull_request'

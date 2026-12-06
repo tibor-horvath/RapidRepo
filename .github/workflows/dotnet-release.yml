@@ -8,6 +8,7 @@ on:
       - master
       - beta
       - pre-release
+      - release-*
 
 permissions:
   contents: write
@@ -29,6 +30,7 @@ jobs:
       # is required: without it the action always releases the default branch.
       # Each branch keeps its own copy of the manifest, so the path is shared.
       #   master      -> release-please-config.json       9.2.0
+      #   release-N.x -> release-please-config.json       N.0.1, N.1.0, ... (maintenance)
       #   beta        -> release-please-config.beta.json  9.2.0-beta.1, -beta.2, ...
       #   pre-release -> release-please-config.rc.json    9.2.0-rc.1, -rc.2, ...
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0

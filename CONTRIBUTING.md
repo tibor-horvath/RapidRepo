@@ -63,6 +63,20 @@ CI checks the rules above so the PR template doesn't have to:
 
 CodeRabbit reviews the parts a check can't decide, such as whether a behaviour change needs a conformance test or a docs update.
 
+## Release branches
+
+`master` is the current development line. When a stable `N.0.0` release is published, the [Create major release branch](.github/workflows/create-major-release-branch.yml) workflow creates `release-N.x` from its tag. Release Please runs on `master` and on every `release-*` branch, each with its own `.release-please-manifest.json`, so a maintenance fix ships as an `N.y.z` release without the unreleased changes on `master`.
+
+- **Fix on `master` first**, then cherry-pick the fix into each `release-N.x` branch that needs it, in a PR into that branch. This way no fix is missing from the next major.
+- **No breaking changes on a release branch.** A `!` would make Release Please propose `(N+1).0.0`, which clashes with `master`. CI rejects a `!` title on a PR into `release-*`, and the API compatibility check runs there too.
+- **Dependency updates are manual.** Dependabot and the weekly security scan only cover `master`, so backport security updates to supported release branches yourself.
+- **Older majors:** to maintain a major published before the workflow existed, run it by hand (*Actions → Create major release branch → Run workflow*) with the `N.0.0` tag.
+
+Maintainer setup that workflows can't do:
+
+- Protect `release-*` with the same ruleset and required checks as `master`.
+- After the first maintenance release, check that GitHub still marks the newest major as **Latest**. If it moved to the older line, fix it with `gh release edit <newest tag> --latest`.
+
 ## Code of conduct
 
 This project follows its [Code of Conduct](CODE_OF_CONDUCT.md). By taking part, you agree to follow it.
