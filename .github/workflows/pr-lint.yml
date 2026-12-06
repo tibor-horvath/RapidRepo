@@ -84,6 +84,8 @@ jobs:
             {
               printf '%s\n' "$PR_TITLE" | sed 's/^/title: /'
               printf '%s\n' "$PR_BODY" | tr -d '\r' | sed 's/^/description: /'
+              # $sha is a jq variable, not a shell one, hence the single quotes.
+              # shellcheck disable=SC2016
               gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" \
                 --jq '.[] | .sha[0:7] as $sha | .commit.message | split("\n")[] | "commit \($sha): \(.)"'
             } | grep -E "^(title|description|commit [0-9a-f]+): ${pattern#^}" || true

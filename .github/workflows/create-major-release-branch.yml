@@ -75,9 +75,11 @@ jobs:
           fi
 
           echo "Branching release-$major.x from $tag."
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "branch=release-$major.x" >> "$GITHUB_OUTPUT"
-          echo "create=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=$tag"
+            echo "branch=release-$major.x"
+            echo "create=true"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         if: steps.resolve.outputs.create == 'true'
