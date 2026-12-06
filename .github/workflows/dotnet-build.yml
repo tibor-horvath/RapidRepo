@@ -6,13 +6,15 @@ on:
       - master
       - beta
       - pre-release
+      - release-*
   pull_request:
     branches:
       - master
       - beta
       - pre-release
+      - release-*
     # Skipped only when every changed file matches. Pushes are never filtered:
-    # Release waits on a Build run for every master push.
+    # Release waits on a Build run for every master and release-* push.
     paths-ignore:
       - "**/*.md"
       - "docs/**"

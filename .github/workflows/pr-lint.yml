@@ -54,6 +54,49 @@ jobs:
           echo "::error title=Missing migration note::The PR title marks a breaking change ('!'), but nothing under docs/migration/ changed. Add upgrade notes for it there."
           exit 1
 
+  # A release-N.x branch only ships N.y.z releases. A breaking change there would
+  # make release-please propose (N+1).0.0, which clashes with master's major.
+  # release-please reads breaking changes from a `!` header and from a
+  # BREAKING CHANGE footer, and a squash merge can keep the PR description or the
+  # PR's commit messages as the body, so all of them are checked. Reads them
+  # through the API; no PR code is checked out or run.
+  maintenance-branch:
+    name: Maintenance branch
+    if: github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.base.ref, 'release-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: No breaking changes on a release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          # A `!` header, also as a "* feat!: ..." line of a squash body, or a footer.
+          pattern='^([*-][[:space:]]+)?([a-z]+(\([^)]*\))?!:|BREAKING[ -]CHANGE:)'
+          found=$(
+            {
+              printf '%s\n' "$PR_TITLE" | sed 's/^/title: /'
+              printf '%s\n' "$PR_BODY" | tr -d '\r' | sed 's/^/description: /'
+              # $sha is a jq variable, not a shell one, hence the single quotes.
+              # shellcheck disable=SC2016
+              gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" \
+                --jq '.[] | .sha[0:7] as $sha | .commit.message | split("\n")[] | "commit \($sha): \(.)"'
+            } | grep -E "^(title|description|commit [0-9a-f]+): ${pattern#^}" || true
+          )
+          if [ -n "$found" ]; then
+            printf '%s\n' "$found"
+            echo "::error title=Breaking change on a release branch::$BASE_REF is a maintenance branch, so it can't take a breaking change ('!' or a BREAKING CHANGE footer). The lines above mark one; target master instead."
+            exit 1
+          fi
+          echo "No breaking-change marker; fine for $BASE_REF."
+
   workflows:
     name: Workflow lint
     if: github.event_name == 'pull_request'
