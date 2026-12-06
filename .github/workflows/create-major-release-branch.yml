@@ -1,15 +1,20 @@
-name: Create major release branch
+name: Create maintenance release branch
 
-# Creates release-N.x from the N.0.0 tag, so N.y.z maintenance releases can ship
-# from it while master moves on. Runs when a stable release is published; run it
-# by hand to create the branch for a major published before this workflow existed.
+# master always owns the newest major. When a stable (N+1).0.0 release is
+# published, this creates release-N.x from the latest stable N.y.z tag, so N.y.z
+# maintenance releases ship from there while master moves on. Cutting the branch
+# only once master has left the N.x line keeps the two from proposing the same
+# version, and needs no forced major bump on master.
+#
+# Run it by hand to create the branch for a major that was superseded before this
+# workflow existed.
 on:
   release:
     types: [published]
   workflow_dispatch:
     inputs:
-      tag:
-        description: Published N.0.0 release tag to branch from, e.g. 10.0.0
+      major:
+        description: Superseded major version to branch, e.g. 9 for release-9.x
         required: true
         type: string
 
@@ -24,35 +29,89 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      TAG_NAME: ${{ inputs.tag || github.event.release.tag_name }}
+      TAG_NAME: ${{ github.event.release.tag_name }}
+      MAJOR_INPUT: ${{ inputs.major }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
-      - name: Check the tag
-        id: check
+      - name: Find the tag to branch from
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! "$TAG_NAME" =~ ^([0-9]+)\.0\.0$ ]]; then
-            echo "Release $TAG_NAME is not a major x.0.0 release; no branch created."
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [[ ! "$MAJOR_INPUT" =~ ^[0-9]+$ ]]; then
+              echo "::error::Input '$MAJOR_INPUT' is not a major version number."
+              exit 1
+            fi
+            major=$((10#$MAJOR_INPUT))
+          else
+            if [[ ! "$TAG_NAME" =~ ^([0-9]+)\.0\.0$ ]]; then
+              echo "Release $TAG_NAME is not a stable x.0.0 release; no branch created."
+              echo "create=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            major=$((BASH_REMATCH[1] - 1))
+          fi
+
+          mapfile -t stable < <(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/" --jq '.[].ref' \
+            | sed 's#^refs/tags/##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V)
+
+          # Only a superseded major gets a branch: while master still releases N.x,
+          # a release-N.x branch would compete with it for the same versions.
+          newest=""
+          [ "${#stable[@]}" -gt 0 ] && newest="${stable[-1]}"
+          if [ -z "$newest" ] || [ "${newest%%.*}" -le "$major" ]; then
+            echo "Major $major is still master's line (newest stable release: ${newest:-none}); no branch created."
             echo "create=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "branch=release-${BASH_REMATCH[1]}.x" >> "$GITHUB_OUTPUT"
+
+          tag=$(printf '%s\n' "${stable[@]}" | grep -E "^$major\.[0-9]+\.[0-9]+$" | tail -n1 || true)
+          if [ -z "$tag" ]; then
+            echo "No stable $major.y.z release exists; no branch created."
+            echo "create=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Branching release-$major.x from $tag."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "branch=release-$major.x" >> "$GITHUB_OUTPUT"
           echo "create=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
-        if: steps.check.outputs.create == 'true'
+        if: steps.resolve.outputs.create == 'true'
         with:
-          ref: refs/tags/${{ env.TAG_NAME }}
+          ref: refs/tags/${{ steps.resolve.outputs.tag }}
           token: ${{ secrets.GH_TOKEN }}
           fetch-depth: 1
 
-      - name: Create branch for stable major release
-        if: steps.check.outputs.create == 'true'
+      - name: Create the branch
+        if: steps.resolve.outputs.create == 'true'
         env:
-          BRANCH: ${{ steps.check.outputs.branch }}
+          BRANCH: ${{ steps.resolve.outputs.branch }}
+          TAG: ${{ steps.resolve.outputs.tag }}
         run: |
+          set -euo pipefail
           if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" >/dev/null; then
             echo "Branch $BRANCH already exists; leaving it unchanged."
             exit 0
           fi
 
+          # Push and pull_request runs use the workflow files in the branch itself. A
+          # tag from before release-* support has Build, Security and PR lint
+          # filters that skip release-* branches, so the branch would get no Build
+          # run and therefore no Release run. Start it with master's workflows
+          # instead. A `ci:` commit is not releasable, so it adds no version bump.
+          if ! grep -qF -- '- release-*' .github/workflows/dotnet-build.yml; then
+            echo "$TAG predates release-* support; syncing .github/workflows from $DEFAULT_BRANCH."
+            git fetch --depth=1 origin "refs/heads/$DEFAULT_BRANCH"
+            git rm -r -q .github/workflows
+            git checkout FETCH_HEAD -- .github/workflows
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -q -m "ci: use $DEFAULT_BRANCH workflows on $BRANCH"
+          fi
+
           git push origin "HEAD:refs/heads/$BRANCH"
-          echo "Created $BRANCH from $TAG_NAME."
+          echo "Created $BRANCH from $TAG."
