@@ -66,7 +66,8 @@ Ordering, windows, tracking, `ReadOptions` and query translation stay in your sp
 - Run selectors in the store when you can. A provider that cannot translate them may load the matching rows and apply the compiled selector in memory: the result is the same, only more columns are read. Filtering, sorting and paging must still happen in the store.
 - Translate `SortOrder<TEntity>.Keys` into your ordering. Each key is a direct property access; throw `NotSupportedException` for anything else you cannot translate.
 - If you override a paged read, keep its rules: `Paging.EnsureValid` first, `Paging.DefaultOrder<TEntity, TKey>()` without a sort order, and `ArgumentException` for a windowed specification.
-- Exclude soft-deleted entities unless `ReadOptions.IncludeDeleted` is set. Use only the `ReadOptions` members of options meant for another provider.
+- Exclude soft-deleted entities unless `ReadOptions.IncludeDeleted` is set. Use only the `ReadOptions` and `ReadOptions<TEntity>` members of options meant for another provider, and only `IncludeDeleted` of `ReadOptions<TOther>` meant for another entity type.
+- Honour `ReadOptions.Track` if your provider tracks changes, and `ReadOptions<TEntity>.Includes` if it loads navigations; otherwise ignore them. Each `IncludePath` lists its navigations from the entity outwards; one whose parameter type differs from the previous navigation's return type continues from each element of that collection.
 
 #### Conditions every provider must translate
 

@@ -10,9 +10,9 @@ namespace Shop;
 
 public partial class ShopUnitOfWork
 {
-    public IOrderRepository Bookings => ResolveRepository<IOrderRepository>();
+    public global::Shop.Data.Repositories.IOrderRepository Bookings => ResolveRepository<global::Shop.Data.Repositories.IOrderRepository>();
     public IRepository<Category, int> Categories => GetRepository<Category, int>();
-    public ICustomerRepository Customers => ResolveRepository<ICustomerRepository>();
+    public global::Shop.Data.Repositories.ICustomerRepository Customers => ResolveRepository<global::Shop.Data.Repositories.ICustomerRepository>();
     public IRepository<Order.Line, long> OrderLines => GetRepository<Order.Line, long>();
     public IRepository<Product, Sku> Products => GetRepository<Product, Sku>();
 }

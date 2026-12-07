@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -20,12 +21,12 @@ public sealed class UnitOfWorkGenerator : IIncrementalGenerator
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // Only the class's metadata name leaves the attribute step. A symbol would pin the compilation it came from,
+        // Only the type's metadata name leaves the attribute step. A symbol would pin the compilation it came from,
         // and be reused, stale, after edits to other files that the attribute step does not re-run for.
         var classNames = context.SyntaxProvider
             .ForAttributeWithMetadataName(
                 AttributeFqn,
-                predicate: static (node, _) => node is ClassDeclarationSyntax,
+                predicate: static (node, _) => node is ClassDeclarationSyntax or InterfaceDeclarationSyntax,
                 transform: static (ctx, _) => ctx.TargetSymbol is INamedTypeSymbol type ? GetMetadataName(type) : null)
             .Where(static name => name is not null)
             .Select(static (name, _) => name!);
@@ -58,7 +59,9 @@ public sealed class UnitOfWorkGenerator : IIncrementalGenerator
             return GenerationResult.Empty;
 
         var diagnostics = new List<DiagnosticInfo>();
-        var files = BuildFiles(diagnostics, classSymbol, compilation);
+        var files = classSymbol.TypeKind == TypeKind.Interface
+            ? BuildInterfaceFiles(diagnostics, classSymbol, compilation)
+            : BuildFiles(diagnostics, classSymbol, compilation);
 
         return new GenerationResult(
             new EquatableArray<GeneratedFile>(files.ToImmutableArray()),
@@ -85,58 +88,321 @@ public sealed class UnitOfWorkGenerator : IIncrementalGenerator
     {
         var files = new List<GeneratedFile>();
 
-        // RRUOW003: class must be partial
-        var isPartial = classSymbol.DeclaringSyntaxReferences
-            .Select(r => r.GetSyntax())
-            .OfType<ClassDeclarationSyntax>()
-            .Any(c => c.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)));
+        if (!TryDiscover(diagnostics, classSymbol, compilation, out var attr, out var notPartialContainer, out var ownProperties))
+            return files;
 
-        if (!isPartial)
+        // The repository properties of the attributed interfaces the class implements. Only reachable through an
+        // attributed interface, so a class that implements none generates exactly what it did before.
+        var (properties, explicitImplementations) =
+            MergeContractProperties(diagnostics, classSymbol, compilation, ownProperties);
+
+        if (properties.Count == 0 && explicitImplementations.Count == 0) return files;
+
+        // Reported only when there is something to emit: with no properties nothing is generated, as before.
+        if (notPartialContainer is not null)
         {
-            diagnostics.Add(DiagnosticInfo.Create(
-                Diagnostics.NotPartial,
-                classSymbol.Locations.FirstOrDefault(),
-                classSymbol.Name));
+            ReportContainingTypeNotPartial(diagnostics, notPartialContainer, classSymbol);
             return files;
         }
 
-        // Get attribute
-        var attr = classSymbol.GetAttributes()
-            .FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == AttributeFqn);
-        if (attr is null) return files;
-
-        // Parse sources — RRUOW004 if any type is neither a DbContext nor an entity
-        var sources = ParseSources(attr, compilation, diagnostics, classSymbol);
-        if (sources is null) return files;
-
-        // Parse optional settings
         var interfaceName = attr.NamedArguments
             .FirstOrDefault(n => n.Key == "RepositoriesInterfaceName").Value.Value as string
             ?? $"I{classSymbol.Name}Repositories";
 
-        var includeNamespaces = ParseStringArray(attr, "IncludeNamespaces");
-        var excludeNamespaces = ParseStringArray(attr, "ExcludeNamespaces");
+        // Emit
+        var ns = GetNamespace(classSymbol);
 
-        // Discover properties
-        var properties = PropertyDiscoverer.Discover(
-            compilation, diagnostics, classSymbol, sources, includeNamespaces, excludeNamespaces);
+        // The class's own interface carries only what its own sources produce, as before.
+        if (ownProperties.Count > 0)
+        {
+            files.Add(new GeneratedFile(
+                BuildHintName(ns, interfaceName),
+                SourceEmitter.EmitInterface(ns, interfaceName, ownProperties)));
+        }
+
+        var typeDeclarations = BuildTypeDeclarations(
+            classSymbol, $"{GetClassAccessibility(classSymbol)}partial class");
+
+        files.Add(new GeneratedFile(
+            BuildHintName(ns, $"{BuildHintStem(classSymbol)}.Repositories"),
+            SourceEmitter.EmitPartialClass(ns, typeDeclarations, properties, explicitImplementations)));
+
+        return files;
+    }
+
+    /// <summary>
+    /// Builds the partial part of an attributed interface, which declares its repository properties, adding any
+    /// problem found to <paramref name="diagnostics"/>.
+    /// </summary>
+    private static List<GeneratedFile> BuildInterfaceFiles(
+        List<DiagnosticInfo> diagnostics,
+        INamedTypeSymbol interfaceSymbol,
+        Compilation compilation)
+    {
+        var files = new List<GeneratedFile>();
+
+        if (!TryDiscover(diagnostics, interfaceSymbol, compilation, out _, out var notPartialContainer, out var properties))
+            return files;
 
         if (properties.Count == 0) return files;
 
-        // Emit
-        var ns = classSymbol.ContainingNamespace.IsGlobalNamespace
-            ? null
-            : classSymbol.ContainingNamespace.ToDisplayString();
+        if (notPartialContainer is not null)
+        {
+            ReportContainingTypeNotPartial(diagnostics, notPartialContainer, interfaceSymbol);
+            return files;
+        }
+
+        var ns = GetNamespace(interfaceSymbol);
+
+        // Other parts of a partial type may leave the access modifier out, so the interface keeps whatever it declares.
+        var typeDeclarations = BuildTypeDeclarations(interfaceSymbol, "partial interface");
 
         files.Add(new GeneratedFile(
-            BuildHintName(ns, interfaceName),
-            SourceEmitter.EmitInterface(ns, interfaceName, properties)));
-
-        files.Add(new GeneratedFile(
-            BuildHintName(ns, $"{classSymbol.Name}.Repositories"),
-            SourceEmitter.EmitPartialClass(ns, classSymbol.Name, properties)));
+            BuildHintName(ns, $"{BuildHintStem(interfaceSymbol)}.Repositories"),
+            SourceEmitter.EmitPartialInterface(ns, typeDeclarations, properties)));
 
         return files;
+    }
+
+    /// <summary>
+    /// Checks the attributed <paramref name="type"/> and discovers the repository properties its own attribute
+    /// describes. Returns <see langword="false"/> when a problem stops generation.
+    /// </summary>
+    private static bool TryDiscover(
+        List<DiagnosticInfo> diagnostics,
+        INamedTypeSymbol type,
+        Compilation compilation,
+        out AttributeData attr,
+        out INamedTypeSymbol? notPartialContainer,
+        out IReadOnlyList<PropertyModel> properties)
+    {
+        attr = null!;
+        notPartialContainer = null;
+        properties = [];
+
+        // RRUOW003: the type must be partial
+        if (!IsPartial(type))
+        {
+            diagnostics.Add(DiagnosticInfo.Create(
+                Diagnostics.NotPartial,
+                type.Locations.FirstOrDefault(),
+                type.Name));
+            return false;
+        }
+
+        // RRUOW006: every containing type must be partial, so the generated part can be nested inside it
+        notPartialContainer = GetContainingTypes(type).FirstOrDefault(t => !IsPartial(t));
+
+        var found = GetGenerateAttribute(type);
+        if (found is null) return false;
+        attr = found;
+
+        // Parse sources — RRUOW004 if any type is neither a DbContext nor an entity
+        var sources = ParseSources(attr, compilation, diagnostics, type);
+        if (sources is null) return false;
+
+        // RRUOW007: an interface lives where the DbContext cannot be seen, so it takes entity sources only
+        if (type.TypeKind == TypeKind.Interface && sources.FirstOrDefault(s => !s.IsEntity) is { } dbContext)
+        {
+            diagnostics.Add(DiagnosticInfo.Create(
+                Diagnostics.DbContextSourceOnInterface,
+                type.Locations.FirstOrDefault(),
+                dbContext.Type.Name,
+                type.Name));
+            return false;
+        }
+
+        var includeNamespaces = ParseStringArray(attr, "IncludeNamespaces");
+        var excludeNamespaces = ParseStringArray(attr, "ExcludeNamespaces");
+
+        properties = PropertyDiscoverer.Discover(
+            compilation, diagnostics, type, sources, includeNamespaces, excludeNamespaces);
+        return true;
+    }
+
+    /// <summary>
+    /// Adds the repository properties of every attributed interface <paramref name="classSymbol"/> implements to its
+    /// own. A property the class or a base class already declares is left to it. When a name is already taken by a
+    /// property of another type, the first one stays: for the same entity, such as the class's
+    /// <c>IRepository&lt;FuelEntry, long&gt;</c> and the interface's custom <c>IFuelEntryRepository</c>, the interface's
+    /// member is implemented explicitly; for different entities it is RRUOW002.
+    /// </summary>
+    private static (IReadOnlyList<PropertyModel> Properties, IReadOnlyList<ExplicitImplementation> Explicit) MergeContractProperties(
+        List<DiagnosticInfo> diagnostics,
+        INamedTypeSymbol classSymbol,
+        Compilation compilation,
+        IReadOnlyList<PropertyModel> ownProperties)
+    {
+        var contract = RepositoryContract.For(compilation);
+        var merged = ownProperties.ToDictionary(p => p.Name, StringComparer.Ordinal);
+        var explicitImplementations = new List<ExplicitImplementation>();
+        var added = false;
+
+        foreach (var iface in classSymbol.AllInterfaces)
+        {
+            if (GetGenerateAttribute(iface.OriginalDefinition) is null) continue;
+
+            foreach (var property in GetContractProperties(iface, compilation, contract))
+            {
+                if (DeclaresMember(classSymbol, property.Name)) continue;
+
+                if (merged.TryGetValue(property.Name, out var existing))
+                {
+                    if (string.Equals(existing.TypeKey, property.TypeKey, StringComparison.Ordinal))
+                        continue;
+
+                    if (string.Equals(existing.EntityKey, property.EntityKey, StringComparison.Ordinal))
+                    {
+                        explicitImplementations.Add(new ExplicitImplementation(
+                            iface.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), property));
+                    }
+                    else
+                    {
+                        diagnostics.Add(DiagnosticInfo.Create(
+                            Diagnostics.DuplicatePropertyName,
+                            classSymbol.Locations.FirstOrDefault(),
+                            property.Name,
+                            existing.TypeDisplay,
+                            property.TypeDisplay));
+                    }
+
+                    continue;
+                }
+
+                merged[property.Name] = property;
+                added = true;
+            }
+        }
+
+        // Without an attributed interface, the class gets exactly the list its own sources produced, as before.
+        var properties = added ? PropertyDiscoverer.Sort(merged.Values) : ownProperties;
+        var sortedExplicit = explicitImplementations
+            .OrderBy(e => e.Property.Name, StringComparer.Ordinal)
+            .ThenBy(e => e.Interface, StringComparer.Ordinal)
+            .ToList();
+
+        return (properties, sortedExplicit);
+    }
+
+    /// <summary>
+    /// The repository properties of an attributed interface. One compiled into a referenced assembly already holds
+    /// its generated properties. One in this compilation does not, because a generator sees the compilation without
+    /// its own output, so its attribute is discovered again here; the interface's own generation reports any problem.
+    /// </summary>
+    private static IEnumerable<PropertyModel> GetContractProperties(
+        INamedTypeSymbol iface,
+        Compilation compilation,
+        RepositoryContract contract)
+    {
+        var declared = contract.DeclaredProperties(iface);
+
+        var definition = iface.OriginalDefinition;
+        if (!SymbolEqualityComparer.Default.Equals(definition.ContainingAssembly, compilation.Assembly))
+            return declared;
+
+        var ignored = new List<DiagnosticInfo>();
+        return TryDiscover(ignored, definition, compilation, out _, out _, out var generated)
+            ? generated.Concat(declared)
+            : declared;
+    }
+
+    /// <summary>Whether the class or one of its base classes declares a member named <paramref name="name"/>.</summary>
+    private static bool DeclaresMember(INamedTypeSymbol classSymbol, string name)
+    {
+        for (var type = classSymbol; type is not null; type = type.BaseType)
+        {
+            if (!type.GetMembers(name).IsEmpty)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static AttributeData? GetGenerateAttribute(INamedTypeSymbol type) =>
+        type.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == AttributeFqn);
+
+    private static void ReportContainingTypeNotPartial(
+        List<DiagnosticInfo> diagnostics,
+        INamedTypeSymbol container,
+        INamedTypeSymbol type) =>
+        diagnostics.Add(DiagnosticInfo.Create(
+            Diagnostics.ContainingTypeNotPartial,
+            container.Locations.FirstOrDefault(),
+            container.Name,
+            type.Name));
+
+    private static string? GetNamespace(INamedTypeSymbol type) =>
+        type.ContainingNamespace.IsGlobalNamespace ? null : type.ContainingNamespace.ToDisplayString();
+
+    /// <summary>
+    /// The hint name stem of a type's generated part. A top-level, non-generic type keeps its historical stem, its
+    /// name; nesting and arity are added only when present, so two nested or generic types of the same name don't
+    /// collide.
+    /// </summary>
+    private static string BuildHintStem(INamedTypeSymbol type) =>
+        string.Join(".", GetContainingTypes(type).Append(type).Select(t => t.MetadataName));
+
+    /// <summary>A type's name with its type parameters, for example <c>AppUnitOfWork&lt;TUserKey&gt;</c>.</summary>
+    private static readonly SymbolDisplayFormat TypeNameFormat = new(
+        typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameOnly,
+        genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters);
+
+    /// <summary>
+    /// The declaration lines of a generated part, from the outermost containing type down to
+    /// <paramref name="type"/>, which is declared as <paramref name="keywords"/> followed by its name.
+    /// </summary>
+    private static List<string> BuildTypeDeclarations(INamedTypeSymbol type, string keywords) =>
+        GetContainingTypes(type)
+            .Select(t => $"partial {GetTypeKeyword(t)} {t.ToDisplayString(TypeNameFormat)}")
+            .Append($"{keywords} {type.ToDisplayString(TypeNameFormat)}")
+            .ToList();
+
+    /// <summary>The declarations of <paramref name="type"/> in source, one per part.</summary>
+    private static IEnumerable<TypeDeclarationSyntax> GetDeclarations(INamedTypeSymbol type) =>
+        type.DeclaringSyntaxReferences.Select(r => r.GetSyntax()).OfType<TypeDeclarationSyntax>();
+
+    private static bool IsPartial(INamedTypeSymbol type) =>
+        GetDeclarations(type).Any(t => t.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)));
+
+    /// <summary>The containing types of <paramref name="type"/>, outermost first.</summary>
+    private static List<INamedTypeSymbol> GetContainingTypes(INamedTypeSymbol type)
+    {
+        var result = new List<INamedTypeSymbol>();
+        for (var containing = type.ContainingType; containing is not null; containing = containing.ContainingType)
+            result.Insert(0, containing);
+        return result;
+    }
+
+    private static string GetTypeKeyword(INamedTypeSymbol type) =>
+        GetDeclarations(type).FirstOrDefault() switch
+        {
+            RecordDeclarationSyntax { ClassOrStructKeyword.RawKind: (int)SyntaxKind.StructKeyword } => "record struct",
+            RecordDeclarationSyntax => "record",
+            { } declaration => declaration.Keyword.Text,
+            null => "class",
+        };
+
+    /// <summary>
+    /// The access modifiers for the generated part, followed by a space, or empty. The generated part repeats the
+    /// accessibility the class declares itself, so an <c>internal</c> class compiles and a <c>public</c> one generates
+    /// what it always did. A top-level class that declares none was made <c>public</c> by the generated part, and
+    /// still is; a nested one keeps its default.
+    /// </summary>
+    private static string GetClassAccessibility(INamedTypeSymbol classSymbol)
+    {
+        foreach (var declaration in GetDeclarations(classSymbol))
+        {
+            var modifiers = declaration.Modifiers
+                .Where(m => m.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.InternalKeyword
+                    or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword)
+                .Select(m => m.Text)
+                .ToList();
+
+            if (modifiers.Count > 0)
+                return string.Join(" ", modifiers) + " ";
+        }
+
+        return classSymbol.ContainingType is null ? "public " : string.Empty;
     }
 
     private static string BuildHintName(string? namespaceName, string baseName)

@@ -70,7 +70,53 @@ public partial class AppUnitOfWork
 }
 ```
 
-The generated code uses only `GetRepository` and `ResolveRepository`, which every unit of work inherits from the provider-neutral `UnitOfWorkBase<TUserKey>`. It brings its own `using` directives, so it also compiles in projects without implicit usings.
+The generated code uses only `GetRepository` and `ResolveRepository`, which every unit of work inherits from the provider-neutral `UnitOfWorkBase<TUserKey>`. It brings its own `using` directives, so it also compiles in projects without implicit usings. The examples above shorten custom repository types for reading; the generator writes them fully qualified (`global::MyApp.Data.IMatchRepository`), so two interfaces of the same name in different namespaces don't clash.
+
+The generated part matches the class it completes. It repeats the class's own access modifier, so an `internal` unit of work works; a top-level class that declares none is made `public`, as it always was. A nested class is generated inside its containing types, which must be `partial` as well (`RRUOW006`), and a generic class keeps its type parameters.
+
+---
+
+## Unit-of-work interface in another project
+
+In a layered solution the application layer owns the unit-of-work interface, and the infrastructure layer, which knows the `DbContext`, implements it. Put `[GenerateUnitOfWork]` on a `partial interface` in the application project, and on the class in infrastructure:
+
+```csharp
+// Application project — references RapidRepo and RapidRepo.SourceGenerators only, no EF Core
+[GenerateUnitOfWork(typeof(Household), typeof(Vehicle), typeof(FuelEntry))]
+public partial interface IAppUnitOfWork : IUnitOfWork<Guid>;
+
+public interface IFuelEntryRepository : IRepository<FuelEntry, long>
+{
+    Task<decimal> TotalLitresAsync(Guid vehicleId);
+}
+
+// Infrastructure project — references the application project
+[GenerateUnitOfWork]
+public partial class AppUnitOfWork : EfUnitOfWork<Guid>, IAppUnitOfWork
+{
+    public AppUnitOfWork(AppDbContext db, IServiceProvider sp) : base(db, Guid.Empty, sp) { }
+}
+```
+
+The generator adds the repository properties to the interface in the application project:
+
+```csharp
+public partial interface IAppUnitOfWork
+{
+    IRepository<Household, Guid> Households { get; }
+    IRepository<Vehicle, long> Vehicles { get; }
+    IFuelEntryRepository FuelEntries { get; }   // custom repo, overrides the entity source
+}
+```
+
+and implements them on the class in infrastructure, with `GetRepository` for generic repositories and `ResolveRepository` for custom ones. The application project no longer references infrastructure, so it never sees the `DbContext`.
+
+- **Sources on an interface are entity types only.** The interface lives where the `DbContext` cannot be seen; a `DbContext` source there is `RRUOW007`. Custom repository interfaces are found in the interface's own project, filtered by `IncludeNamespaces` / `ExcludeNamespaces` as usual.
+- **The class implements every attributed interface it inherits**, directly or through another interface, in any assembly. Repository properties you declare by hand on such an interface (`IRepository<,>`, `IReadOnlyRepository<,>`, `IWriteRepository<,>` or a custom repository interface) are implemented too. Properties of other types are left to you, and so is any property the class or a base class already declares.
+- **The class may still have its own sources.** Its own `I{ClassName}Repositories` interface keeps only what those sources produce, as before. A property name that both sides produce becomes one property when the types agree. When they cover the same entity with different types, such as the class's `IRepository<FuelEntry, long>` from its `DbContext` and the interface's `IFuelEntryRepository`, the class keeps its own public property and implements the interface's member explicitly (`IFuelEntryRepository IAppUnitOfWork.FuelEntries => ResolveRepository<IFuelEntryRepository>()`), so each interface gets the type it declares. The same name for different entities is `RRUOW002`.
+- `RepositoriesInterfaceName` has no effect on an interface, which receives the properties itself.
+
+Register custom repositories as usual: `ScanAssembliesContaining<FuelEntryRepository>()` registers an implementation for its repository interfaces wherever they are declared.
 
 ---
 
@@ -142,8 +188,11 @@ If the custom repo extends `IReadOnlyRepository<,>` or `IWriteRepository<,>` ins
 |---|---|---|
 | `RRUOW001` | Warning | A `DbSet` entity does not inherit `BaseEntity<TKey>`; the property is skipped |
 | `RRUOW002` | Error | Two repositories resolve to the same property name |
-| `RRUOW003` | Error | The attributed class is not `partial` |
+| `RRUOW003` | Error | The attributed class or interface is not `partial` |
 | `RRUOW004` | Error | A type passed to the attribute is neither a `DbContext` nor a `BaseEntity<TKey>` (open generic types included) |
+| `RRUOW005` | Info | Two custom repository interfaces cover the same entity; the property uses the one declared later |
+| `RRUOW006` | Error | The attributed class or interface is nested in a type that is not `partial` |
+| `RRUOW007` | Error | A `DbContext` is passed to `[GenerateUnitOfWork]` on an interface; interfaces take entity types only |
 
 ---
 

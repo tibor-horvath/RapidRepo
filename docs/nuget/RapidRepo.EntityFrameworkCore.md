@@ -38,12 +38,15 @@ builder.Services.AddRapidRepo(options =>
 });
 ```
 
-EF Core specific reads go through `EfReadOptions<TEntity>`:
+Includes and tracking are provider-neutral, so they need no EF Core reference where you read; the provider translates them into `Include` / `ThenInclude`. EF Core specific hints, such as split queries, go through `EfReadOptions<TEntity>`, which derives from `ReadOptions<TEntity>`:
 
 ```csharp
 var products = await repo.GetAllAsync(
     spec => spec.Where(p => p.IsActive).OrderBy(p => p.Name),
-    new EfReadOptions<Product> { Include = q => q.Include(p => p.Category), Track = false });
+    new ReadOptions<Product> { Includes = Includes<Product>.Of(p => p.Category), Track = false });
+
+var orders = await orderRepo.GetAllAsync(
+    options: new EfReadOptions<Order> { Includes = Includes<Order>.Of(o => o.Lines), SplitQuery = true });
 ```
 
 ## Types
@@ -52,7 +55,7 @@ var products = await repo.GetAllAsync(
 - `EfRepository<TEntity, TId, TContext>`: the same, bound to a specific `DbContext` type.
 - `EfReadOnlyRepository<TEntity, TId>` / `EfWriteRepository<TEntity, TId>`: read-only and write-only bases.
 - `EfUnitOfWork<TUserKey>`: stamps audit fields and saves the `DbContext`. It never disposes the context.
-- `EfReadOptions<TEntity>`: includes, tracking, split queries, and bypassing all query filters.
+- `EfReadOptions<TEntity>`: split queries, bypassing all query filters, and EF Core `Include` queries, on top of the provider-neutral `Includes` and `Track` of `ReadOptions<TEntity>`.
 - `IEfRepository<TEntity, TId>` / `IEfReadOnlyRepository<TEntity, TId>`: the contracts plus `Query()`, which returns an `IQueryable<TEntity>`.
 - `ModelBuilder.AddSoftDeleteQueryFilters()`: excludes soft-deleted rows by default, as a named filter, so `ReadOptions.IncludeDeleted` bypasses soft delete only and leaves other named filters, such as a tenant filter, in force.
 - `ModelBuilder.AddTenantQueryFilters(this)` and `ITenantDbContext<TTenantKey>`: isolate `ITenantEntity` rows per tenant with a named `RapidRepo.Tenant` filter. `TenancyValidator` checks the model at startup, on first use, or in a test.

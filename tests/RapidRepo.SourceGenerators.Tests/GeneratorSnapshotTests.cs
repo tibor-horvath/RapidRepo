@@ -7,8 +7,9 @@ namespace RapidRepo.SourceGenerators.Tests;
 
 /// <summary>
 /// Pins the exact generated source for DbContext-based usage, so changes to the generator cannot silently alter the
-/// output of existing <c>[GenerateUnitOfWork(typeof(SomeDbContext))]</c> declarations. The only change from 8.0.0 is
-/// a <c>using System;</c> where a key type such as <c>Guid</c> needs it.
+/// output of existing <c>[GenerateUnitOfWork(typeof(SomeDbContext))]</c> declarations. The only changes from 8.0.0 are
+/// a <c>using System;</c> where a key type such as <c>Guid</c> needs it, and custom repository types written fully
+/// qualified (<c>global::</c>), which name the same types.
 /// </summary>
 /// <remarks>
 /// The expected output lives in <c>Snapshots/*.verified.txt</c>. On a mismatch the actual output is written next to

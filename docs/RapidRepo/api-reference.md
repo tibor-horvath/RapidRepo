@@ -1,6 +1,6 @@
 # API Reference
 
-The contracts below are provider-neutral. EF Core specifics, such as includes, tracking and `IQueryable`, travel in `EfReadOptions<TEntity>`. See [EF Core read options](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#read-options).
+The contracts below are provider-neutral, includes and tracking among them. EF Core specifics, such as split queries and `IQueryable`, travel in `EfReadOptions<TEntity>`. See [EF Core read options](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#read-options).
 
 ---
 
@@ -177,9 +177,29 @@ var order = SortOrder<Product>.By(p => p.Category).ThenByDescending(p => p.Price
 | Member | Default | Description |
 |---|---|---|
 | `IncludeDeleted` | `false` | Also return soft-deleted entities |
+| `Track` | `true` | Whether returned entities are tracked for changes. Projections, counts and existence checks never are; a provider without change tracking ignores it |
 | `ReadOptions.Default` | — | A shared instance with the defaults |
 
-A provider may accept a subclass with its own hints, for example `EfReadOptions<TEntity>`. A provider that receives another provider's options uses only the `ReadOptions` members and ignores the rest.
+A provider may accept a subclass with its own hints, for example `EfReadOptions<TEntity>`. A provider that receives another provider's options uses only the `ReadOptions` and `ReadOptions<TEntity>` members and ignores the rest.
+
+### `ReadOptions<TEntity>`
+
+`ReadOptions` for reads of `TEntity`. A repository of another entity type honours only its `IncludeDeleted`.
+
+| Member | Default | Description |
+|---|---|---|
+| `Includes` | `null` | The related data to load, as `Includes<TEntity>` |
+
+### `Includes<TEntity>`
+
+Related data to load, written with expression trees. Immutable: every method returns a new instance. See [Includes and tracking](querying.md#includes-and-tracking).
+
+| Member | Description |
+|---|---|
+| `Includes<TEntity>.Of(navigation)` | Starts the includes with a navigation of `TEntity` |
+| `Include(navigation)` | Adds another path from `TEntity` |
+| `ThenInclude(navigation)` | Continues the last path, from a reference or from each element of a collection |
+| `Paths` | The paths, each an `IncludePath` whose `Navigations` lead from the entity outwards |
 
 ### Projections
 

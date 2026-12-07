@@ -126,13 +126,14 @@ A commit that fails mid-commit can be retried after the database already committ
 
 ## Read options
 
-Every read takes a `ReadOptions`. Pass an `EfReadOptions<TEntity>` for the EF Core specific hints:
+Every read takes a `ReadOptions`. Includes and tracking are provider-neutral: `ReadOptions<TEntity>` carries them without an EF Core reference, and the provider translates `Includes` into `Include` / `ThenInclude` (see [Includes and tracking](../RapidRepo/querying.md#includes-and-tracking)). Pass an `EfReadOptions<TEntity>`, which derives from it, for the EF Core specific hints:
 
 | Property | Default | Description |
 |---|---|---|
 | `IncludeDeleted` | `false` | Also return soft-deleted rows (inherited from `ReadOptions`) |
-| `Include` | `null` | Related data to load, e.g. `q => q.Include(p => p.Category)` |
-| `Track` | `true` | Whether returned entities are tracked. Projections, counts and existence checks are never tracked |
+| `Track` | `true` | Whether returned entities are tracked. Projections, counts and existence checks are never tracked (inherited from `ReadOptions`) |
+| `Includes` | `null` | Provider-neutral related data, e.g. `Includes<Product>.Of(p => p.Category)` (inherited from `ReadOptions<TEntity>`) |
+| `Include` | `null` | Related data as an EF Core query, e.g. `q => q.Include(p => p.Category)`. Applied after `Includes` when both are set |
 | `SplitQuery` | `false` | Load collection includes through [split queries](https://learn.microsoft.com/ef/core/querying/single-split-queries) |
 | `IgnoreAllQueryFilters` | `false` | Bypass every global query filter, not only soft delete. Never the tenant filter outside a host scope; see [Tenant query filters](#tenant-query-filters) |
 
@@ -141,14 +142,28 @@ var products = await repo.GetAllAsync(
     Specification<Product>.Where(p => p.IsActive).OrderBy(p => p.Name),
     new EfReadOptions<Product>
     {
-        Include = q => q.Include(p => p.Category).ThenInclude(c => c.Parent),
+        Includes = Includes<Product>.Of(p => p.Category).ThenInclude(c => c.Parent),
         Track = false,
+        SplitQuery = true,
     });
 ```
 
 The specification says what to read, and the options say how. Keep includes, tracking and filter bypasses in the options, not in a reusable specification, so they stay visible where the read happens.
 
-`EfReadOptions<TEntity>` is meant for repositories of `TEntity`. Passed to a repository of another entity type, or to another provider, only its `IncludeDeleted` applies.
+`EfReadOptions<TEntity>` is meant for repositories of `TEntity`. Passed to a repository of another entity type, only its `IncludeDeleted` applies; another provider honours its `ReadOptions` and `ReadOptions<TEntity>` members.
+
+`Include` keeps working, and so does `EfReadOptions<TEntity>` wherever you pass it. Two informational suggestions, which never fail a build, help move read options off EF Core:
+
+- **`RRMIG003`** points at `Include`. Its code fix rewrites a plain `q => q.Include(…).ThenInclude(…)` chain, filtered includes included, as `Includes = Includes<TEntity>.Of(…).ThenInclude(…)`. An `Include` with a string path or other query operators keeps the suggestion without a fix.
+- **`RRMIG004`** points at `new EfReadOptions<TEntity> { … }` that sets only `IncludeDeleted`, `Track` and `Includes`. Its code fix makes it `new ReadOptions<TEntity> { … }`. It is reported only where the options go straight into a `ReadOptions` parameter or variable, such as a repository read's `options`; options kept in an `EfReadOptions<TEntity>` variable or field, or passed to `Query`, keep their type. The `RRMIG003` fix changes the type too when the `Include` was the only EF Core specific member. The options read the same, but their runtime type changes, so a test double that matches on it, such as `Arg.Is<ReadOptions>(o => o is EfReadOptions<User>)`, needs `ReadOptions<User>` instead.
+
+To apply both across a solution:
+
+```bash
+dotnet format analyzers --diagnostics RRMIG003 RRMIG004 --severity info
+```
+
+Then remove the `using Microsoft.EntityFrameworkCore;` and `using RapidRepo.EntityFrameworkCore;` directives that are no longer needed, for example with your IDE's "Remove unnecessary usings" (`IDE0005`).
 
 ---
 
@@ -262,7 +277,7 @@ The provider-neutral rules are in [Optimistic Concurrency](../RapidRepo/concurre
 
 ## Change tracking and portability
 
-EF Core tracks loaded entities, so changing one and committing persists the change even without `Update`. Other providers do not, so call `Update` to keep the code portable. Reads track by default; pass `new EfReadOptions<T> { Track = false }` for read-only paths.
+EF Core tracks loaded entities, so changing one and committing persists the change even without `Update`. Other providers do not, so call `Update` to keep the code portable. Reads track by default; pass `new ReadOptions { Track = false }` for read-only paths.
 
 ---
 

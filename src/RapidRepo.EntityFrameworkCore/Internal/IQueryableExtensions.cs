@@ -10,7 +10,8 @@ namespace RapidRepo.EntityFrameworkCore.Internal;
 internal static class IQueryableExtensions
 {
     /// <summary>
-    /// Applies a repository read to an EF Core query: options, filter and includes. The specification's order and
+    /// Applies a repository read to an EF Core query: options, filter and includes, the provider-neutral
+    /// <see cref="ReadOptions{TEntity}.Includes"/> first, then <see cref="EfReadOptions{TEntity}.Include"/>. The specification's order and
     /// window are applied by <see cref="SpecificationEvaluator"/>.
     /// </summary>
     /// <param name="query">The query to extend.</param>
@@ -39,13 +40,15 @@ internal static class IQueryableExtensions
     {
         options ??= ReadOptions.Default;
 
-        // Options for another entity type carry no usable EF hints; only the neutral members apply.
+        // Options typed for another entity type carry nothing usable here but IncludeDeleted, Track included.
+        var forOtherEntity = ReadOptionsTarget.IsForOtherEntity(options, typeof(TEntity));
+        var typedOptions = options as ReadOptions<TEntity>;
         var efOptions = options as EfReadOptions<TEntity>;
 
         if (context is not null)
             EnsureTenantReadAllowed<TEntity>(context, ignoresAllFilters: efOptions is { IgnoreAllQueryFilters: true });
 
-        if (!allowTracking || efOptions is { Track: false })
+        if (!allowTracking || (!forOtherEntity && !options.Track))
         {
             query = query.AsNoTracking();
         }
@@ -62,6 +65,11 @@ internal static class IQueryableExtensions
         if (condition != null)
         {
             query = query.Where(condition);
+        }
+
+        if (typedOptions?.Includes is { } includes)
+        {
+            query = IncludeTranslator.Apply(query, includes);
         }
 
         if (efOptions?.Include != null)

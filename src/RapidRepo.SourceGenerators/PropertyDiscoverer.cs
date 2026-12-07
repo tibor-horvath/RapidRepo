@@ -9,9 +9,6 @@ namespace RapidRepo.SourceGenerators;
 
 internal static class PropertyDiscoverer
 {
-    private const string IRepositoryFqn       = "RapidRepo.Repositories.Interfaces.IRepository`2";
-    private const string IReadOnlyRepoFqn     = "RapidRepo.Repositories.Interfaces.IReadOnlyRepository`2";
-    private const string IWriteRepoFqn        = "RapidRepo.Repositories.Interfaces.IWriteRepository`2";
     private const string BaseEntityFqn        = "RapidRepo.Entities.BaseEntity`1";
     private const string DbSetFqn             = "Microsoft.EntityFrameworkCore.DbSet`1";
     private const string DbContextFqn         = "Microsoft.EntityFrameworkCore.DbContext";
@@ -31,9 +28,8 @@ internal static class PropertyDiscoverer
         ImmutableArray<string> includeNamespaces,
         ImmutableArray<string> excludeNamespaces)
     {
-        var iRepositoryDef    = compilation.GetTypeByMetadataName(IRepositoryFqn);
-        var iReadOnlyRepoDef  = compilation.GetTypeByMetadataName(IReadOnlyRepoFqn);
-        var iWriteRepoDef     = compilation.GetTypeByMetadataName(IWriteRepoFqn);
+        var roots             = RepositoryRoots.For(compilation);
+        var iRepositoryDef    = roots.Repository;
         var baseEntityDef     = compilation.GetTypeByMetadataName(BaseEntityFqn);
         var dbSetDef          = compilation.GetTypeByMetadataName(DbSetFqn);
 
@@ -100,7 +96,11 @@ internal static class PropertyDiscoverer
             var typeDisplay       = $"IRepository<{entityTypeDisplay}, {keyTypeDisplay}>";
             var impl              = $"GetRepository<{entityTypeDisplay}, {keyTypeDisplay}>()";
 
-            var model = new PropertyModel(propertyName, typeDisplay, impl, namespaces);
+            var typeKey = iRepositoryDef!.Construct(entityType, keyType).ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+
+            var model = new PropertyModel(
+                propertyName, typeDisplay, impl, namespaces, typeKey,
+                entityType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
 
             if (byEntity.ContainsKey(entityType))
                 return;
@@ -122,9 +122,12 @@ internal static class PropertyDiscoverer
         }
 
         // ── 2. Custom repository interfaces (consumer assembly only) ──────────
-        if (iRepositoryDef is not null || iReadOnlyRepoDef is not null || iWriteRepoDef is not null)
+        if (!roots.IsEmpty)
         {
             var uowPropAttrDef = compilation.GetTypeByMetadataName(UoWPropertyAttrFqn);
+
+            // entity type symbol → the custom repository interface chosen for it so far (for RRUOW005 detection)
+            var customByEntity = new Dictionary<ITypeSymbol, INamedTypeSymbol>(SymbolEqualityComparer.Default);
 
             foreach (var type in compilation.Assembly.GlobalNamespace.GetAllTypes())
             {
@@ -134,25 +137,10 @@ internal static class PropertyDiscoverer
                 var ns = UsingNamespace(type.ContainingNamespace) ?? string.Empty;
                 if (!PassesNamespaceFilters(ns, includeNamespaces, excludeNamespaces)) continue;
 
-                // Find the entity and key type via implemented repo interfaces
-                ITypeSymbol? entityType = null;
-                ITypeSymbol? keyType    = null;
+                // Find the entity type via the first implemented repo interface
+                if (roots.FindIn(type) is not { } root) continue;
 
-                foreach (var iface in type.AllInterfaces)
-                {
-                    if (!iface.IsGenericType) continue;
-                    var def = iface.OriginalDefinition;
-                    if (SymbolEqualityComparer.Default.Equals(def, iRepositoryDef)
-                        || SymbolEqualityComparer.Default.Equals(def, iReadOnlyRepoDef)
-                        || SymbolEqualityComparer.Default.Equals(def, iWriteRepoDef))
-                    {
-                        entityType = iface.TypeArguments[0];
-                        keyType    = iface.TypeArguments[1];
-                        break;
-                    }
-                }
-
-                if (entityType is null || keyType is null) continue;
+                var entityType = root.TypeArguments[0];
 
                 // Derive property name
                 string propertyName;
@@ -186,10 +174,30 @@ internal static class PropertyDiscoverer
                     continue;
                 }
 
-                var ifaceNs    = UsingNamespace(type.ContainingNamespace);
-                var namespaces = ifaceNs is null ? new List<string>() : new List<string> { ifaceNs };
+                // The using stays so that nothing else in the generated files resolves differently than before; the
+                // custom repository itself is named in full, so two interfaces of the same name in different
+                // namespaces, or a nested interface, still bind.
+                var ifaceNs     = UsingNamespace(type.ContainingNamespace);
+                var namespaces  = ifaceNs is null ? new List<string>() : new List<string> { ifaceNs };
+                var typeDisplay = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
-                var model = new PropertyModel(propertyName, type.Name, $"ResolveRepository<{type.Name}>()", namespaces);
+                var model = new PropertyModel(
+                    propertyName, typeDisplay, $"ResolveRepository<{typeDisplay}>()", namespaces, typeDisplay,
+                    entityType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
+
+                // RRUOW005: a second custom repository for the same entity. The later one keeps winning, as it did
+                // before the diagnostic existed; the diagnostic only makes the choice visible.
+                if (customByEntity.TryGetValue(entityType, out var previousCustom))
+                {
+                    diagnostics.Add(DiagnosticInfo.Create(
+                        Diagnostics.DuplicateCustomRepository,
+                        classSymbol.Locations.FirstOrDefault(),
+                        entityType.Name,
+                        previousCustom.Name,
+                        type.Name));
+                }
+
+                customByEntity[entityType] = type;
 
                 // Custom repo replaces DbSet-backed entry for the same entity
                 if (byEntity.TryGetValue(entityType, out var existing))
@@ -200,8 +208,15 @@ internal static class PropertyDiscoverer
             }
         }
 
-        return byEntity.Values.OrderBy(p => p.Name).ToList();
+        return Sort(byEntity.Values);
     }
+
+    /// <summary>
+    /// The order generated properties are written in. Every generated file sorts with it, so adding properties from
+    /// another source never reorders the existing ones.
+    /// </summary>
+    internal static IReadOnlyList<PropertyModel> Sort(IEnumerable<PropertyModel> properties) =>
+        properties.OrderBy(p => p.Name).ToList();
 
     // The namespace a using directive needs for a type, or null for the global namespace, which needs none
     // (and whose display string, "<global namespace>", is not valid C#).

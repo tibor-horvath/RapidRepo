@@ -133,7 +133,7 @@ public class UnitOfWorkGeneratorTests
         iface.Should().NotContain("IRepository<Match");
 
         var cls = FindSource(sources, "AppUnitOfWork.Repositories");
-        cls.Should().Contain("ResolveRepository<IMatchRepository>()");
+        cls.Should().Contain("ResolveRepository<global::MyApp.Data.IMatchRepository>()");
         cls.Should().NotContain("GetRepository<Match");
     }
 

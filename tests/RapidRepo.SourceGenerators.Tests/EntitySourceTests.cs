@@ -152,7 +152,7 @@ public class EntitySourceTests
         diagnostics.Should().BeEmpty();
 
         var cls = FindSource(sources, "ShopUnitOfWork.Repositories");
-        cls.Should().Contain("public IProductRepository Products => ResolveRepository<IProductRepository>();");
+        cls.Should().Contain("public global::Shop.IProductRepository Products => ResolveRepository<global::Shop.IProductRepository>();");
         cls.Should().Contain("public IRepository<Category, int> Categories => GetRepository<Category, int>();");
     }
 
@@ -233,7 +233,7 @@ public class EntitySourceTests
 
         diagnostics.Should().BeEmpty();
         var cls = FindSource(sources, "ShopUnitOfWork.Repositories");
-        cls.Should().Contain("public IProductRepository Products => ResolveRepository<IProductRepository>();");
+        cls.Should().Contain("public global::Shop.IProductRepository Products => ResolveRepository<global::Shop.IProductRepository>();");
         cls.Should().NotContain("GetRepository<");
     }
 

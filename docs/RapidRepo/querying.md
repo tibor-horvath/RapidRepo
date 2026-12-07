@@ -122,6 +122,30 @@ A distinct specification can't be ordered, windowed, paged or counted; see [Dist
 
 ---
 
+## Includes and tracking
+
+`ReadOptions<TEntity>` says what related data to load with the entities, and `ReadOptions.Track` whether they are tracked for changes. Both are provider-neutral, so code that only reads through the repository contract, such as an application layer, needs no EF Core reference:
+
+```csharp
+var entry = await unitOfWork.FuelEntries.GetByIdAsync(id, new ReadOptions<FuelEntry>
+{
+    Includes = Includes<FuelEntry>
+        .Of(f => f.Vehicle).ThenInclude(v => v.Household)
+        .Include(f => f.Lines.Where(l => l.Quantity > 0)).ThenInclude(l => l.Product),
+    Track = false,
+});
+```
+
+- `Includes<TEntity>.Of` starts the includes, `Include` adds another path from the entity, and `ThenInclude` continues the last path, from a reference or from each element of a collection.
+- A navigation may be filtered, as above, where the provider supports it. EF Core does; it applies the filter to every include of that navigation in the query.
+- Includes are immutable, so a shared set can be extended per read.
+- `Track` defaults to `true`. Set it to `false` for reads that only display data. Projections, counts and existence checks are never tracked, and a provider without change tracking ignores it.
+- `ReadOptions<TEntity>` concerns `TEntity` only. Passed to a repository of another entity type, only `IncludeDeleted` applies.
+
+Includes are a hint about what to load: EF Core translates them into `Include` / `ThenInclude`, and a provider without navigation loading ignores them. For EF Core specific hints, such as split queries, see [EF Core read options](../RapidRepo.EntityFrameworkCore/entity-framework-core.md#read-options).
+
+---
+
 ## Projecting to a DTO
 
 `Select` turns a specification into one that returns a DTO or a single value. Where the provider can translate the selector, only the selected columns are read:
