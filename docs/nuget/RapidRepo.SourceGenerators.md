@@ -49,6 +49,7 @@ public partial class AppUnitOfWork
 - Property names come from the `DbSet<T>` member, the entity name in plural (`Category` becomes `Categories`), or the repository interface (`IMatchRepository` becomes `Matches`).
 - A custom repository wins over a `DbSet<T>` or entity source of the same entity.
 - `[UnitOfWorkProperty("People")]` on an interface overrides the generated name.
+- `[GenerateUnitOfWork(typeof(Order), …)]` on a `partial interface` adds the properties to that interface, so the application layer can own it without referencing infrastructure or EF Core; a class with `[GenerateUnitOfWork]` implements it.
 
 ## Documentation
 

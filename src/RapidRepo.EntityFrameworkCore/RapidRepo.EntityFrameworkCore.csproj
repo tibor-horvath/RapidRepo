@@ -22,7 +22,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\RapidRepo\RapidRepo.csproj" />
+    <!-- PrivateAssets without "analyzers", so the analyzers bundled in the RapidRepo package (RRMIG002, RRMIG003, RRMIG004)
+         reach projects that reference only this package. By default NuGet excludes a dependency's analyzers. -->
+    <ProjectReference Include="..\RapidRepo\RapidRepo.csproj" PrivateAssets="contentfiles;build" />
     <!-- UseEntityFrameworkCore<TContext>() plugs this provider into AddRapidRepo. -->
     <ProjectReference Include="..\RapidRepo.Extensions.DependencyInjection\RapidRepo.Extensions.DependencyInjection.csproj" />
   </ItemGroup>

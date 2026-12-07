@@ -10,9 +10,9 @@ namespace Shop;
 
 public interface IShopUnitOfWorkRepositories
 {
-    IOrderRepository Bookings { get; }
+    global::Shop.Data.Repositories.IOrderRepository Bookings { get; }
     IRepository<Category, int> Categories { get; }
-    ICustomerRepository Customers { get; }
+    global::Shop.Data.Repositories.ICustomerRepository Customers { get; }
     IRepository<Order.Line, long> OrderLines { get; }
     IRepository<Product, Sku> Products { get; }
 }

@@ -29,7 +29,7 @@ public sealed class RemovedReadOverloadAnalyzer : DiagnosticAnalyzer
         DiagnosticId,
         title: "Repository read overload was removed",
         messageFormat: "'{0}' with {1} was removed in RapidRepo 10.0. Pass a Specification<{2}> instead.",
-        category: "RapidRepo.Migration",
+        category: MigrationRules.Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         description:

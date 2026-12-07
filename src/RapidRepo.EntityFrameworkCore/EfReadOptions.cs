@@ -4,12 +4,19 @@ using RapidRepo.Repositories;
 namespace RapidRepo.EntityFrameworkCore;
 
 /// <summary>
-/// <see cref="ReadOptions"/> with the EF Core specific hints: includes, tracking, split queries and query filters.
+/// <see cref="ReadOptions{TEntity}"/> with the EF Core specific hints: EF includes, split queries and query filters.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Pass it wherever the repository contract takes a <see cref="ReadOptions"/>. Other providers ignore the EF
-/// members and honour only <see cref="ReadOptions.IncludeDeleted"/>, as do EF repositories for a different
-/// <typeparamref name="TEntity"/>.
+/// members, and EF repositories for a different <typeparamref name="TEntity"/> honour only
+/// <see cref="ReadOptions.IncludeDeleted"/>.
+/// </para>
+/// <para>
+/// For includes and tracking, <see cref="ReadOptions{TEntity}"/> needs no EF Core reference:
+/// <see cref="ReadOptions{TEntity}.Includes"/> and <see cref="ReadOptions.Track"/> work with any provider. When both
+/// <see cref="ReadOptions{TEntity}.Includes"/> and <see cref="Include"/> are set, both are applied.
+/// </para>
 /// </remarks>
 /// <example>
 /// <code>
@@ -19,7 +26,7 @@ namespace RapidRepo.EntityFrameworkCore;
 /// </code>
 /// </example>
 /// <typeparam name="TEntity">The type of the entity being read.</typeparam>
-public sealed class EfReadOptions<TEntity> : ReadOptions
+public sealed class EfReadOptions<TEntity> : ReadOptions<TEntity>
     where TEntity : class
 {
     /// <summary>
@@ -37,7 +44,15 @@ public sealed class EfReadOptions<TEntity> : ReadOptions
     /// Gets a value indicating whether returned entities are tracked by the <c>DbContext</c>. Defaults to
     /// <see langword="true"/>. Projections and aggregates are never tracked.
     /// </summary>
-    public bool Track { get; init; } = true;
+    /// <remarks>
+    /// The same value as <see cref="ReadOptions.Track"/>, which it is declared over so that code compiled against
+    /// earlier versions keeps working.
+    /// </remarks>
+    public new bool Track
+    {
+        get => base.Track;
+        init => base.Track = value;
+    }
 
     /// <summary>
     /// Gets a value indicating whether every global query filter is bypassed, not only the soft-delete one.
