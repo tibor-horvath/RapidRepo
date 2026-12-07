@@ -8,7 +8,7 @@ on:
       - master
       - beta
       - pre-release
-      - release-*
+      - "release-[0-9]+.x"
 
 permissions:
   contents: write
@@ -19,9 +19,14 @@ jobs:
     # `event == 'push'`: Build also runs for pull requests, and `branches` above
     # matches the run's head branch, so a PR from `beta` into `master` (or a fork's
     # branch named `master`) would otherwise start a release run with GH_TOKEN.
+    # The `release-please--` check: release-please pushes its PR branches
+    # (`release-please--branches--<target>`) with GH_TOKEN, which starts Build.
+    # A release run for that branch would target it and try to open a release
+    # PR from `release-please--branches--release-please--branches--<target>`.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
+      github.event.workflow_run.event == 'push' &&
+      !startsWith(github.event.workflow_run.head_branch, 'release-please--')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

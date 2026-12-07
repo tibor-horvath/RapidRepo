@@ -14,7 +14,7 @@ on:
       - master
       - beta
       - pre-release
-      - release-*
+      - "release-[0-9]+.x"
 
 permissions:
   contents: read

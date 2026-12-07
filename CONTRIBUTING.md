@@ -65,16 +65,16 @@ CodeRabbit reviews the parts a check can't decide, such as whether a behaviour c
 
 ## Release branches
 
-`master` always carries the newest major version. When a stable `(N+1).0.0` release is published, the [Create maintenance release branch](.github/workflows/create-major-release-branch.yml) workflow creates `release-N.x` from the latest stable `N.y.z` tag. Release Please runs on `master` and on every `release-*` branch, each with its own `.release-please-manifest.json`, so a maintenance fix ships as an `N.y.z` release without the unreleased changes on `master`. A major gets its branch only after `master` has moved past it, so the two lines never propose the same version.
+`master` always carries the newest major version. When a stable `(N+1).0.0` release is published, the [Create maintenance release branch](.github/workflows/create-major-release-branch.yml) workflow creates `release-N.x` from the latest stable `N.y.z` tag. Release Please runs on `master` and on every `release-N.x` branch, each with its own `.release-please-manifest.json`, so a maintenance fix ships as an `N.y.z` release without the unreleased changes on `master`. A major gets its branch only after `master` has moved past it, so the two lines never propose the same version.
 
 - **Fix on `master` first**, then cherry-pick the fix into each `release-N.x` branch that needs it, in a PR into that branch. This way no fix is missing from the next major.
-- **No breaking changes on a release branch.** One would make Release Please propose `(N+1).0.0`, which clashes with `master`. CI rejects a PR into `release-*` when its title, its description or any of its commits marks a breaking change (`!` or a `BREAKING CHANGE:` footer), and the API compatibility check runs there too.
+- **No breaking changes on a release branch.** One would make Release Please propose `(N+1).0.0`, which clashes with `master`. CI rejects a PR into `release-N.x` when its title, its description or any of its commits marks a breaking change (`!` or a `BREAKING CHANGE:` footer), and the API compatibility check runs there too.
 - **Dependency updates are manual.** Dependabot and the weekly security scan only cover `master`, so backport security updates to supported release branches yourself.
 - **Older majors:** to maintain a major superseded before the workflow existed, run it by hand (*Actions → Create maintenance release branch → Run workflow*) with the major number, such as `9`. It refuses the major `master` still releases. When the tag predates `release-*` support, the new branch starts with one `ci:` commit that replaces its `.github/workflows` with `master`'s, so CI and Release Please run there.
 
 Maintainer setup that workflows can't do:
 
-- Protect `release-*` with the same ruleset and required checks as `master`. If the ruleset requires a pull request, add the account behind `GH_TOKEN` to its bypass list, otherwise the ruleset may block a new branch that starts with the workflow-sync commit.
+- Protect `release-*.x` with the same ruleset and required checks as `master`. If the ruleset requires a pull request, add the account behind `GH_TOKEN` to its bypass list, otherwise the ruleset may block a new branch that starts with the workflow-sync commit.
 - After the first maintenance release, check that GitHub still marks the newest major as **Latest**. If it moved to the older line, fix it with `gh release edit <newest tag> --latest`.
 
 ## Code of conduct
