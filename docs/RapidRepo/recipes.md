@@ -531,5 +531,6 @@ public async Task Update_StampsModifiedAt_WithTheCommitTime()
 
 - Use SQLite or your real database rather than EF Core InMemory for anything involving transactions or concurrency: InMemory has no transactions, and saves part of a commit that fails.
 - The test unit of work takes no service provider, so it passes the user to each commit.
+- For a service test that needs no database at all, [`RapidRepo.Testing`](../RapidRepo.Testing/in-memory-provider.md) runs the same rules in memory, transactions included.
 
 Details: [Auditing — Controlling the clock](auditing.md#controlling-the-clock).

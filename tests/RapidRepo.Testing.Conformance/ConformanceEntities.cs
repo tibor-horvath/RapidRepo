@@ -13,6 +13,9 @@ public class Widget : BaseEntity<int>
     public string Name { get; set; } = "";
 
     public int Rank { get; set; }
+
+    /// <summary>Gets or sets an optional label: a nullable string column, for null semantics.</summary>
+    public string? Tag { get; set; }
 }
 
 /// <summary>

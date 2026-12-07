@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>$(RapidRepoLibraryTargetFrameworks)</TargetFrameworks>
+    <PackageReadmeFile>RapidRepo.Testing.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <Description>An in-memory RapidRepo provider for unit tests: the same audit, soft-delete, optimistic concurrency, tenancy and transaction rules as the real providers, without a database or EF Core. Expressions a real provider can't translate fail the test, the way they would in production. Not meant for production use.</Description>
+    <PackageTags>$(PackageTags);testing;unit-testing;in-memory;fake;test-double</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- First released in 10.1.0: there is no earlier package to compare against. Once the shared baseline reaches a
+         version that shipped this package, it is validated against it like every other library. -->
+    <PackageValidationBaselineVersion Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(RapidRepoPackageValidationBaselineVersion)', '10.1.0'))">$(RapidRepoPackageValidationBaselineVersion)</PackageValidationBaselineVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RapidRepo.Testing.Tests" />
+    <None Include="..\..\docs\nuget\RapidRepo.Testing.md" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\..\assets\icon.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- PrivateAssets without "analyzers", so the analyzers bundled in the RapidRepo package reach projects that
+         reference only this package, as RapidRepo.EntityFrameworkCore does. -->
+    <ProjectReference Include="..\RapidRepo\RapidRepo.csproj" PrivateAssets="contentfiles;build" />
+  </ItemGroup>
+
+</Project>

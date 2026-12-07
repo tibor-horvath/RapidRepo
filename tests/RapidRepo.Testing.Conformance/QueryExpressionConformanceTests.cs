@@ -100,6 +100,17 @@ public abstract class QueryExpressionConformanceTests<TStore> : ConformanceTests
     }
 
     [Fact]
+    public void StringMethods_OnANullColumn_NeverMatch()
+    {
+        SeedWidgets(new Widget { Name = "Tagged", Tag = "abc" }, new Widget { Name = "Untagged", Tag = null });
+
+        Names(w => w.Tag!.StartsWith("a")).Should().BeEquivalentTo(["Tagged"], "a null column matches nothing, as in SQL");
+        Names(w => w.Tag!.EndsWith("c")).Should().BeEquivalentTo(["Tagged"]);
+        Names(w => w.Tag!.Contains("b")).Should().BeEquivalentTo(["Tagged"]);
+        Names(w => w.Tag == null).Should().BeEquivalentTo(["Untagged"]);
+    }
+
+    [Fact]
     public void DateTimeColumns_CompareChronologically()
     {
         SeedNotes(new Note { Title = "First" });

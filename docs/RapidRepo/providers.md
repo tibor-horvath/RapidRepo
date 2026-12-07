@@ -65,6 +65,7 @@ Ordering, windows, tracking, `ReadOptions` and query translation stay in your sp
 - Translate `Expression<Func<TEntity, bool>>` conditions for your store. Throw `NotSupportedException` for expressions you cannot translate; never fall back to filtering on the client. Every provider must support at least the conditions below; `QueryExpressionConformanceTests` checks them.
 - Run selectors in the store when you can. A provider that cannot translate them may load the matching rows and apply the compiled selector in memory: the result is the same, only more columns are read. Filtering, sorting and paging must still happen in the store.
 - Translate `SortOrder<TEntity>.Keys` into your ordering. Each key is a direct property access; throw `NotSupportedException` for anything else you cannot translate.
+- `PortableExpressions.EnsureCondition`, `EnsureSortKey` and `EnsureSelector` check an expression against the subset every provider must translate, and throw `NotSupportedException` naming the part outside it. A provider that translates more than the subset doesn't need them; a test double that should fail where a database would, such as `RapidRepo.Testing`, calls them before running an expression.
 - If you override a paged read, keep its rules: `Paging.EnsureValid` first, `Paging.DefaultOrder<TEntity, TKey>()` without a sort order, and `ArgumentException` for a windowed specification.
 - Exclude soft-deleted entities unless `ReadOptions.IncludeDeleted` is set. Use only the `ReadOptions` and `ReadOptions<TEntity>` members of options meant for another provider, and only `IncludeDeleted` of `ReadOptions<TOther>` meant for another entity type.
 - Honour `ReadOptions.Track` if your provider tracks changes, and `ReadOptions<TEntity>.Includes` if it loads navigations; otherwise ignore them. Each `IncludePath` lists its navigations from the entity outwards. A navigation continues from each element of a collection when the previous navigation's return type differs from its parameter type and is assignable to `IEnumerable<>` of that parameter type; otherwise it continues from the reference itself, whose type may derive from its parameter type, since `ThenInclude` accepts a base type.
@@ -80,6 +81,10 @@ Ordering, windows, tracking, `ReadOptions` and query translation stay in your sp
 | `string.StartsWith`, `EndsWith` and `Contains` with a value argument, which match literally (`%` and `_` are not wildcards) | `p => p.Name.StartsWith("Pro")` |
 | `Contains` on an in-memory collection of values | `p => ids.Contains(p.Id)`, `p => names.Contains(p.Name)` |
 | Comparisons of `DateTime` properties, in chronological order | `p => p.CreatedAt >= since` |
+| An instance `Equals` with one argument, compared for equality. `ById` builds one | `p => id.Equals(p.Id)` |
+| `string.Compare(a, b)` and `CompareTo`, compared against a value. Keyset reads build them | `p => string.Compare(p.Name, after) > 0` |
+| Property access on the entity and its non-entity members, but not navigation to another entity | `p => p.Name.Length > 3` |
+| Conversions, such as lifting a value to its nullable type | `p => p.ParentId == id` with a nullable `ParentId` |
 
 Watch for `Contains` on an array: since C# 14 it binds to `MemoryExtensions.Contains(ReadOnlySpan<T>, T)` through an implicit array-to-span conversion, so a hand-written translator has to unwrap that conversion and evaluate the array instead.
 
@@ -207,6 +212,7 @@ public sealed class MyOrmConcurrencyAtomicityConformanceTests : ConcurrencyAtomi
 public sealed class MyOrmWriteRoutingConformanceTests : WriteRoutingConformanceTests<MyOrmConformanceStore>; // store implements IWriteRoutingConformanceStore
 public sealed class MyOrmTransactionConformanceTests : TransactionConformanceTests<MyOrmConformanceStore>;   // if it supports transactions
 public sealed class MyOrmTenantConformanceTests : TenantConformanceTests<MyOrmTenantConformanceStore>;       // if it supports tenancy
+public sealed class MyOrmTrackingConformanceTests : TrackingConformanceTests<MyOrmConformanceStore>;         // if reads track changes
 ```
 
 For the write-routing suite, implement `IWriteRoutingConformanceStore`: `CreateRecordingRepository` returns a subclass of your repository class that overrides `Delete`, `HardDelete`, `HardDeleteRange` and `Restore` to record each call before calling the base. The suite checks that the write rules reach those overrides, so a custom repository sees every hard delete, not only direct calls.
@@ -222,4 +228,4 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 }
 ```
 
-The suite reads persisted state through a fresh session, so a provider's own caching or change tracking cannot hide a difference. The EF provider runs it against EF Core InMemory and SQLite; see `RapidRepo.EntityFrameworkCore.Tests/Conformance`.
+The suite reads persisted state through a fresh session, so a provider's own caching or change tracking cannot hide a difference. The EF provider runs it against EF Core InMemory and SQLite; see `RapidRepo.EntityFrameworkCore.Tests/Conformance`. The [in-memory provider](../RapidRepo.Testing/in-memory-provider.md) runs it too, in `RapidRepo.Testing.Tests/Conformance`. It is a complete provider without an ORM underneath, so it is a good one to read before writing your own.

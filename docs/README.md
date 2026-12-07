@@ -43,6 +43,7 @@ New to RapidRepo? Start with the [Quick Start](../README.md#quick-start), then r
 | `RapidRepo.EntityFrameworkCore` | [EF Core registration](RapidRepo.EntityFrameworkCore/ef-core-registration.md) | `UseEntityFrameworkCore`, generic repositories per `DbSet`, multiple contexts |
 | `RapidRepo.Extensions.DependencyInjection` | [Dependency Injection](RapidRepo.Extensions.DependencyInjection/dependency-injection.md) | `AddRapidRepo`, scanning, filters, lifetime, the current user, providers |
 | `RapidRepo.SourceGenerators` | [Generated Unit of Work](RapidRepo.SourceGenerators/generate-unit-of-work.md) | `[GenerateUnitOfWork]`, attribute reference, diagnostics |
+| `RapidRepo.Testing` | [In-memory provider](RapidRepo.Testing/in-memory-provider.md) | `InMemoryStore`, seeding, change tracking, transactions, portable expressions, known differences |
 
 ## Upgrading
 
