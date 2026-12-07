@@ -100,6 +100,17 @@ public abstract class QueryExpressionConformanceTests<TStore> : ConformanceTests
     }
 
     [Fact]
+    public void StringMethods_OnANullColumn_NeverMatch()
+    {
+        SeedWidgets(new Widget { Name = "Tagged", Tag = "abc" }, new Widget { Name = "Untagged", Tag = null });
+
+        Names(w => w.Tag!.StartsWith("a")).Should().BeEquivalentTo(["Tagged"], "a null column matches nothing, as in SQL");
+        Names(w => w.Tag!.EndsWith("c")).Should().BeEquivalentTo(["Tagged"]);
+        Names(w => w.Tag!.Contains("b")).Should().BeEquivalentTo(["Tagged"]);
+        Names(w => w.Tag == null).Should().BeEquivalentTo(["Untagged"]);
+    }
+
+    [Fact]
     public void DateTimeColumns_CompareChronologically()
     {
         SeedNotes(new Note { Title = "First" });
@@ -112,7 +123,29 @@ public abstract class QueryExpressionConformanceTests<TStore> : ConformanceTests
         InNewSession(s => s.Notes().Count(n => n.CreatedAt <= T2)).Should().Be(2);
     }
 
+    [Fact]
+    public void CapturedMethodCalls_RunOncePerQuery_NotOncePerRow()
+    {
+        SeedNamed();
+        var limit = new CallCounter();
+
+        Names(w => w.Rank > limit.Return(1)).Should().BeEquivalentTo(["Bravo", "Charlie", "100%_off"]);
+
+        limit.Calls.Should().Be(1, "a captured value is evaluated before the query runs, like a query parameter");
+    }
+
     private static int Increment(int value) => value + 1;
+
+    private sealed class CallCounter
+    {
+        public int Calls { get; private set; }
+
+        public int Return(int value)
+        {
+            Calls++;
+            return value;
+        }
+    }
 
     private List<string> Names(Expression<Func<Widget, bool>> condition) =>
         InNewSession(s => s.Widgets().GetAll(condition).Select(w => w.Name).ToList());

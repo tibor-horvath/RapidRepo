@@ -26,6 +26,10 @@
   - changed-files:
       - any-glob-to-any-file: ["src/RapidRepo.SourceGenerators/**", "tests/RapidRepo.SourceGenerators.Tests/**"]
 
+"area: testing":
+  - changed-files:
+      - any-glob-to-any-file: ["src/RapidRepo.Testing/**", "tests/RapidRepo.Testing.Tests/**"]
+
 documentation:
   - changed-files:
       - any-glob-to-any-file: ["docs/**", "**/*.md"]
