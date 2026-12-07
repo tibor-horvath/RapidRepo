@@ -5,3 +5,7 @@
 # Roslyn code-fix equivalence key ("RRMIG002.Explicit"), not a credential. generic-api-key
 # matches any high-entropy string assigned to a name ending in "Key".
 4940e2055831b4cad07d8a4eb50d49e5764dde8a:RapidRepo.Analyzers.CodeFixes/SpecificationRewriteCodeFixProvider.cs:generic-api-key:23
+
+# Roslyn code-fix equivalence key ("RRMIG003.Includes"), not a credential. The constant was renamed to
+# IncludesEquivalence in a later commit; this entry covers only the commit that introduced it as "Key".
+1747d48919dd66659f78eba5d33c410945edd0ba:src/RapidRepo.Analyzers.CodeFixes/ReadOptionsCodeFixProvider.cs:generic-api-key:33
