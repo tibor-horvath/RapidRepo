@@ -142,7 +142,116 @@ public class UnitOfWorkTests
         _store.Rows<Supplier>().Should().BeEmpty("the store keeps rows, not object graphs");
     }
 
+    [Fact]
+    public void ChangingTheKeyOfATrackedEntity_Throws_AndWritesNothing()
+    {
+        _store.Seed(new Product { Id = 1, Name = "One" }, new Product { Id = 2, Name = "Two" });
+        var unitOfWork = UnitOfWork();
+        var product = unitOfWork.ProductRepository().GetById(1)!;
+
+        product.Id = 2;
+        product.Name = "Overwrites Two?";
+        var commit = () => unitOfWork.Commit();
+
+        commit.Should().Throw<InvalidOperationException>().WithMessage("*key*");
+        _store.Rows<Product>().Select(p => p.Name).Should().Equal("One", "Two");
+    }
+
+    [Fact]
+    public void ReadOptionsTypedForAnotherEntity_DontTurnTrackingOff()
+    {
+        _store.Seed(new Product { Id = 1, Price = 1 });
+        var unitOfWork = UnitOfWork();
+
+        unitOfWork.ProductRepository().GetById(1, new ReadOptions<Supplier> { Track = false })!.Price = 2;
+        unitOfWork.Commit();
+
+        _store.Rows<Product>().Single().Price.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task CancelledReadsAndWrites_DoNothing()
+    {
+        _store.Seed(new Product { Id = 1 });
+        var unitOfWork = UnitOfWork();
+        var products = unitOfWork.ProductRepository();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        var read = () => products.CountAsync(cancellationToken: cancellation.Token);
+        var add = () => products.AddAsync(new Product { Name = "Never" }, cancellation.Token);
+        var delete = () => products.DeleteByIdAsync(1, cancellation.Token);
+
+        await read.Should().ThrowAsync<OperationCanceledException>();
+        await add.Should().ThrowAsync<OperationCanceledException>();
+        await delete.Should().ThrowAsync<OperationCanceledException>();
+        unitOfWork.Commit();
+        _store.Rows<Product>().Should().ContainSingle().Which.DeletedAt.Should().BeNull();
+    }
+
     // ── Transactions ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task TransactionCommit_Fails_WhenAnotherUnitOfWorkChangedAnUnversionedRowItChanged()
+    {
+        _store.Seed(new Product { Id = 1, Name = "Original", Price = 1 });
+        var unitOfWork = UnitOfWork();
+        var transaction = await unitOfWork.BeginTransactionAsync();
+        unitOfWork.ProductRepository().GetById(1)!.Name = "Mine";
+        await unitOfWork.CommitAsync();
+
+        var other = UnitOfWork();
+        other.ProductRepository().GetById(1)!.Price = 2;
+        other.Commit();
+        var commit = () => transaction.CommitAsync();
+
+        await commit.Should().ThrowAsync<ConcurrencyException>();
+        var row = _store.Rows<Product>().Single();
+        (row.Name, row.Price).Should().Be(("Original", 2m));
+    }
+
+    [Fact]
+    public async Task TransactionCommit_Fails_WhenARowItChangedWasReplacedUnderTheSameKey()
+    {
+        _store.Seed(new Product { Id = 1, Name = "Original" });
+        var unitOfWork = UnitOfWork();
+        var transaction = await unitOfWork.BeginTransactionAsync();
+        unitOfWork.ProductRepository().GetById(1)!.Name = "Mine";
+        await unitOfWork.CommitAsync();
+
+        var other = UnitOfWork();
+        other.ProductRepository().HardDeleteById(1);
+        other.Commit();
+        _store.Seed(new Product { Id = 1, Name = "Replacement" });
+        var commit = () => transaction.CommitAsync();
+
+        await commit.Should().ThrowAsync<ConcurrencyException>();
+        _store.Rows<Product>().Single().Name.Should().Be("Replacement");
+    }
+
+    [Fact]
+    public async Task TransactionCommit_Fails_WhenAReferencedRowMovedToAnotherTenantMeanwhile()
+    {
+        var store = new InMemoryStore(options => options.ForeignKey<Payment, Invoice>(p => p.InvoiceId));
+        var tenant = Guid.NewGuid();
+        store.Seed(new Invoice { Id = 1, TenantId = tenant });
+        var scope = new RapidRepo.Tenancy.TenantScope<Guid>();
+        using var acting = scope.Override(tenant);
+
+        var unitOfWork = new InMemoryUnitOfWork<Guid>(store, Guid.Empty);
+        var transaction = await unitOfWork.BeginTransactionAsync();
+        unitOfWork.Repository<Payment, int>().Add(new Payment { InvoiceId = 1, Amount = 10m });
+        await unitOfWork.CommitAsync();
+
+        var other = new InMemoryUnitOfWork<Guid>(store, Guid.Empty);
+        other.Repository<Invoice, int>().HardDeleteById(1);
+        other.Commit();
+        store.Seed(new Invoice { Id = 1, TenantId = Guid.NewGuid() });
+        var commit = () => transaction.CommitAsync();
+
+        await commit.Should().ThrowAsync<ConcurrencyException>();
+        store.Rows<Payment>().Should().BeEmpty();
+    }
 
     [Fact]
     public async Task Transaction_SeesItsOwnWrites_WhileOthersDont()
@@ -247,6 +356,36 @@ public class UnitOfWorkTests
     }
 
     // ── Keys ───────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Commit_WithGeneratedAndExplicitKeys_KeepsEveryRow()
+    {
+        var unitOfWork = UnitOfWork();
+
+        unitOfWork.ProductRepository().Add(new Product { Name = "Generated" });
+        unitOfWork.ProductRepository().Add(new Product { Id = 1, Name = "Explicit" });
+        unitOfWork.Commit();
+
+        _store.Rows<Product>().Select(p => p.Name).Should().BeEquivalentTo(["Generated", "Explicit"]);
+    }
+
+    [Fact]
+    public void Commit_WhoseGeneratedKeyCollides_WritesNothing_AndTakesTheKeysBack()
+    {
+        var store = new InMemoryStore(options => options.UseKeyGenerator(() => new CountdownGenerator()));
+        store.Seed(new Ticket { Id = 99, Title = "Taken" });
+        var unitOfWork = new InMemoryUnitOfWork<Guid>(store, Guid.Empty);
+        var first = new Ticket();
+        var second = new Ticket();
+        unitOfWork.Repository<Ticket, short>().AddRange([first, second]);
+
+        var commit = () => unitOfWork.Commit();
+
+        commit.Should().Throw<InvalidOperationException>();
+        first.Id.Should().Be(0);
+        second.Id.Should().Be(0);
+        store.Rows<Ticket>().Select(t => t.Title).Should().Equal("Taken");
+    }
 
     [Fact]
     public void CustomKeyGenerator_GeneratesKeysOfItsType()

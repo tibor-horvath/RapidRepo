@@ -5,7 +5,8 @@ namespace RapidRepo.Testing.Internal;
 
 /// <summary>
 /// Runs a commit's changes through the core's <see cref="TenantCommitGuard"/>, with the stored rows it needs: the
-/// tenant of each updated or removed row, and of each row a new or changed foreign key refers to.
+/// tenant of each updated or removed row, and of each row a new or changed foreign key refers to. Each tenant it checks
+/// against is recorded on the session, and the write checks it again under the store's lock.
 /// </summary>
 internal sealed class TenantRules(InMemorySession session)
 {
@@ -14,6 +15,8 @@ internal sealed class TenantRules(InMemorySession session)
     /// <exception cref="TenantViolationException">A change breaks a tenant rule.</exception>
     public void Enforce(IReadOnlyList<InMemoryStagedChange> changes, Func<TenantCommitGuard> createGuard)
     {
+        session.ClearTenantExpectations();
+
         TenantCommitGuard? guard = null;
         TenantCommitGuard Guard() => guard ??= createGuard();
 
@@ -39,7 +42,11 @@ internal sealed class TenantRules(InMemorySession session)
 
         // Checked against the tenant stored in the row: the instance may come from a request body.
         if (Stored(change.Entry.Key) is { } stored)
-            guard().VerifyExisting(change.Entity, kind, TenantTraits.GetTenantId(stored));
+        {
+            var tenant = TenantTraits.GetTenantId(stored);
+            guard().VerifyExisting(change.Entity, kind, tenant);
+            session.ExpectTenant(change.Entry.Key!.Value, tenant, change.Entity);
+        }
         else
             guard().VerifyExisting(change.Entity, kind);
     }
@@ -66,13 +73,13 @@ internal sealed class TenantRules(InMemorySession session)
             }
 
             // A missing row can't belong to another tenant; one added in this commit gets the current tenant.
-            if (Stored(new RowKey(foreignKey.PrincipalType, principalKey)) is { } principal)
+            var principalRow = new RowKey(foreignKey.PrincipalType, principalKey);
+
+            if (Stored(principalRow) is { } principal)
             {
-                guard().VerifyReference(
-                    change.Entity,
-                    foreignKey.PrincipalType,
-                    [foreignKey.PropertyName],
-                    TenantTraits.GetTenantId(principal));
+                var tenant = TenantTraits.GetTenantId(principal);
+                guard().VerifyReference(change.Entity, foreignKey.PrincipalType, [foreignKey.PropertyName], tenant);
+                session.ExpectTenant(principalRow, tenant, change.Entity);
             }
         }
     }

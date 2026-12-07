@@ -17,7 +17,7 @@ public class StrictModeTests
     }
 
     [Fact]
-    public void Condition_CallingAMethodOnACapturedValue_IsEvaluatedOnce_AndAccepted()
+    public void Condition_CallingAMethodOnACapturedValue_IsAccepted()
     {
         var products = Products(new Product { Name = "A", Price = 5 });
         var limit = new { Max = 3m };

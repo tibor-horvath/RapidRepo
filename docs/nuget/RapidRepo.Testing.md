@@ -10,23 +10,24 @@ dotnet add package RapidRepo.Testing
 
 ## Usage
 
+Implement your unit-of-work interface in memory with `RapidRepo.SourceGenerators`:
+
+```csharp
+[GenerateUnitOfWork]
+public partial class TestShopUnitOfWork(InMemoryStore store, TimeProvider? clock = null)
+    : InMemoryUnitOfWork<Guid>(store, Guid.Empty, timeProvider: clock), IShopUnitOfWork;
+```
+
+Then test a service that depends on `IShopUnitOfWork`:
+
 ```csharp
 var store = new InMemoryStore();
 var mug = new Product { Name = "Mug", Price = 8m };
 store.Seed(mug);                                   // stored as given; the generated key is written back
 
-var unitOfWork = new InMemoryUnitOfWork<Guid>(store, defaultUserKey: Guid.Empty, timeProvider: clock);
-await new ProductService(unitOfWork).DiscontinueAsync(mug.Id, adminId);
+await new ProductService(new TestShopUnitOfWork(store, clock)).DiscontinueAsync(mug.Id, adminId);
 
 store.Rows<Product>().Single().DeletedBy.Should().Be(adminId);
-```
-
-With `RapidRepo.SourceGenerators`, implement your own unit-of-work interface in memory:
-
-```csharp
-[GenerateUnitOfWork]
-public partial class TestShopUnitOfWork(InMemoryStore store)
-    : InMemoryUnitOfWork<Guid>(store, Guid.Empty), IShopUnitOfWork;
 ```
 
 - Reads track changes as EF Core does, and a commit writes only what changed.

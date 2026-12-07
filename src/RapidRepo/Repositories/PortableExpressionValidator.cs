@@ -59,6 +59,9 @@ internal sealed class PortableExpressionValidator
 
     private void CheckSortKey()
     {
+        if (_lambda.Parameters.Count != 1)
+            throw Reject(_lambda.Body, $"belongs to a lambda with {_lambda.Parameters.Count} parameters; a sort key takes the entity only");
+
         var body = StripConversions(_lambda.Body);
 
         if (body is not MemberExpression { Member: PropertyInfo or FieldInfo } member || member.Expression != _lambda.Parameters[0])
@@ -66,6 +69,10 @@ internal sealed class PortableExpressionValidator
 
         if (IsNavigation(member.Type))
             throw Reject(member, "is a related entity, which a sort key cannot be; sort on one of its keys instead");
+
+        // Numbers, strings, dates, enums, Guids and other single values: not an owned object or a collection.
+        if (member.Type != typeof(string) && !member.Type.IsValueType)
+            throw Reject(member, "is not a single value, which a sort key must be; sort on one of its properties instead");
     }
 
     private void Check(Expression? node)
@@ -161,8 +168,15 @@ internal sealed class PortableExpressionValidator
 
         if (IsAllowed(method))
         {
-            Check(call.Object);
-            CheckAll(call.Arguments);
+            // The provider translates the method, so it may take the entity itself.
+            IEnumerable<Expression> operands = call.Object is null ? call.Arguments : [call.Object, .. call.Arguments];
+
+            foreach (var operand in operands)
+            {
+                if (operand is not ParameterExpression parameter || !_lambda.Parameters.Contains(parameter))
+                    Check(operand);
+            }
+
             return;
         }
 
@@ -220,10 +234,31 @@ internal sealed class PortableExpressionValidator
         && method.ReturnType == typeof(bool)
         && method.GetParameters().Length == 1;
 
-    private static bool IsCompareTo(MethodInfo method) =>
-        !method.IsStatic
-        && method.Name == nameof(IComparable.CompareTo)
-        && method.GetParameters().Length == 1;
+    /// <summary>
+    /// A <c>CompareTo</c> that implements <see cref="IComparable{T}"/> or <see cref="IComparable"/>, as keyset reads
+    /// emit for values without comparison operators; not any method that happens to have the name.
+    /// </summary>
+    private static bool IsCompareTo(MethodInfo method)
+    {
+        if (method.IsStatic
+            || method.Name != nameof(IComparable.CompareTo)
+            || method.ReturnType != typeof(int)
+            || method.GetParameters() is not [{ ParameterType: var parameterType }]
+            || parameterType.IsByRef
+            || parameterType.IsPointer
+            || method.DeclaringType is not { } type)
+        {
+            return false;
+        }
+
+        Type[] contracts = [typeof(IComparable<>).MakeGenericType(parameterType), typeof(IComparable)];
+
+        return contracts.Any(contract =>
+            contract.IsAssignableFrom(type)
+            && (type.IsInterface
+                ? type == contract
+                : type.GetInterfaceMap(contract).TargetMethods.Contains(method)));
+    }
 
     /// <summary>
     /// Recognizes <c>values.Contains(value)</c> in its three shapes: <c>Enumerable.Contains(values, value)</c>,

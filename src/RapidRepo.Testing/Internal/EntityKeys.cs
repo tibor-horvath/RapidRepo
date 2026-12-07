@@ -19,6 +19,13 @@ internal static class EntityKeys
     /// <summary>Sets the key of <paramref name="entity"/>.</summary>
     public static void Set(object entity, object key) => Of(entity.GetType()).Property.SetValue(entity, key);
 
+    /// <summary>Sets the key of <paramref name="entity"/> back to unset: the default of its key type.</summary>
+    public static void Reset(object entity)
+    {
+        var accessor = Of(entity.GetType());
+        accessor.Property.SetValue(entity, accessor.KeyType.IsValueType ? RuntimeHelpers.GetUninitializedObject(accessor.KeyType) : null);
+    }
+
     /// <summary>
     /// Whether <paramref name="key"/> is unset: <see langword="null"/> or the default of a value type, which the store
     /// replaces with a generated key.

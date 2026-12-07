@@ -22,10 +22,10 @@ namespace RapidRepo.Repositories;
 /// <item>Property access on the entity and on its non-entity members (such as <c>Name.Length</c>), but not navigation to another entity.</item>
 /// <item><c>string.StartsWith</c>, <c>EndsWith</c> and <c>Contains</c> with a value argument.</item>
 /// <item><c>Contains</c> on an in-memory collection of values, including <c>MemoryExtensions.Contains</c> over a span.</item>
-/// <item><c>string.Compare(a, b)</c> and <c>CompareTo</c>, compared against a value. Keyset reads emit them.</item>
+/// <item><c>string.Compare(a, b)</c>, and a <c>CompareTo</c> that implements <see cref="IComparable{T}"/> or <see cref="IComparable"/>, compared against a value. Keyset reads emit them.</item>
 /// <item>Conversions, such as the lifting of a value to its nullable type.</item>
 /// </list>
-/// <para><b>Sort keys</b> (<see cref="EnsureSortKey"/>): direct access to one of the entity's own scalar properties, such as <c>e =&gt; e.Name</c>; not a related entity.</para>
+/// <para><b>Sort keys</b> (<see cref="EnsureSortKey"/>): direct access to one of the entity's own properties holding a single value (a string or a value type, such as a number, date, enum or <see cref="Guid"/>), such as <c>e =&gt; e.Name</c>; not a related entity, an owned object or a collection.</para>
 /// <para>
 /// <b>Selectors</b> (<see cref="EnsureSelector"/>): everything a condition accepts, plus navigation access, the entity
 /// itself, <c>new</c> expressions and object initializers (anonymous types and DTO constructors), arrays, arithmetic,
@@ -33,7 +33,8 @@ namespace RapidRepo.Repositories;
 /// </para>
 /// <para>
 /// Anything else, notably a call to one of the application's own methods with the entity as an argument, is not
-/// portable. A provider that knows it translates a particular method can pass it in <c>allowedMethods</c>.
+/// portable. A provider that knows it translates a particular method can pass it in <c>allowedMethods</c>; a call to an
+/// allowed method may take the entity itself as an argument.
 /// </para>
 /// </remarks>
 public static class PortableExpressions

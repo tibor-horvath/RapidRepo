@@ -20,6 +20,7 @@ dotnet add package RapidRepo.Testing
 - [Tenancy](#tenancy)
 - [Portable expressions](#portable-expressions)
 - [Custom repositories](#custom-repositories)
+- [Copying entities](#copying-entities)
 - [Known differences](#known-differences)
 
 ---
@@ -134,6 +135,7 @@ await unitOfWork.CommitAsync();   // stored, with ModifiedAt and ModifiedBy
 - A tracked entity writes only the properties that changed, so two units of work changing different properties of one row don't overwrite each other. `Update` writes the whole row, as it does in EF Core.
 - `Delete(new Product { Id = id })` with a stub writes only the deletion marks; the row keeps its other values.
 - One unit of work tracks one instance per key. `Update` with a second instance of a tracked key throws `InvalidOperationException`, as in EF Core.
+- The key of a stored entity can't change: the commit throws `InvalidOperationException`, as EF Core does.
 - The store keeps rows, not object graphs. Entities you read are copies with navigations empty, and a change to a navigation is not stored. Set the foreign key instead.
 
 ---
@@ -149,14 +151,14 @@ await transaction.CommitAsync();
 ```
 
 - Disposing without committing rolls back. Other units of work's commits in the meantime are kept.
-- There are no locks. When the transaction commits, a row it changed that another unit of work changed or deleted in the meantime makes the commit throw `ConcurrencyException`, and nothing of the transaction is stored.
+- There are no locks. When the transaction commits, a row it changed that another unit of work changed, deleted or replaced in the meantime makes the commit throw `ConcurrencyException`, versioned or not, and nothing of the transaction is stored.
 - A key generated inside a rolled-back transaction is not handed out again, as with an identity column.
 
 ---
 
 ## Keys
 
-Missing keys are generated on commit, and on seeding:
+Missing keys are generated on commit, and on seeding. Keys you set are reserved first, so a generated key never takes one of them, whatever the order. When a commit or a seed fails, the keys it generated are taken back from your entities:
 
 | Key type | Generated as |
 |---|---|
@@ -177,7 +179,7 @@ public sealed class ShortKeyGenerator : IKeyGenerator<short>
 }
 ```
 
-The factory is called once per entity type with that key type.
+The factory is called once per entity type with that key type. A generator, like a custom `IEntityCloner`, runs while the store is writing, so it must not use the store; if it does, it throws `InvalidOperationException` instead of hanging.
 
 ---
 
@@ -204,8 +206,8 @@ products.GetAll(p => p.Price < limit);    // fine
 
 The rules are in `PortableExpressions` in the core package; [Writing a provider](../RapidRepo/providers.md#conditions-every-provider-must-translate) lists them. In short:
 
-- Conditions: comparisons, `&&`, `||`, `!`, `string.StartsWith` / `EndsWith` / `Contains`, `Contains` on a collection of values, and anything on captured values.
-- Sort keys: a property of the entity itself.
+- Conditions: comparisons, `&&`, `||`, `!`, `string.StartsWith` / `EndsWith` / `Contains`, `Contains` on a collection of values, and anything on captured values. As in a database, captured values are evaluated once per query, not once per row.
+- Sort keys: a property of the entity itself that holds a single value, such as a number, string, date or enum.
 - Selectors: also `new`, arithmetic, `?:`, `??` and string concatenation. Reading a navigation throws, because the store doesn't load it.
 - `Includes` throw, for the same reason.
 
@@ -235,6 +237,12 @@ public sealed class InMemoryProductRepository(InMemorySession session)
 ```
 
 The unit of work resolves it from its service provider, as `EfUnitOfWork` does. Pass `unitOfWork.Session` when you create one by hand.
+
+---
+
+## Copying entities
+
+The store copies entities field by field with `EntityCloner`: values as they are, owned objects and collections of values deeply, navigations not at all. A field it can't copy safely, such as a `StringBuilder` or a collection without a constructor to rebuild it from its items, throws `NotSupportedException`. For those, set `options.Cloner` to your own `IEntityCloner`.
 
 ---
 

@@ -21,6 +21,7 @@ public sealed class InMemoryStoreOptions
     private readonly HashSet<MethodInfo> _allowedMethods = [];
     private readonly Dictionary<Type, Func<IKeySequence>> _keyGenerators = [];
     private readonly List<ForeignKey> _foreignKeys = [];
+    private bool _frozen;
 
     internal InMemoryStoreOptions()
     {
@@ -34,7 +35,11 @@ public sealed class InMemoryStoreOptions
     /// provider translates (see <c>RapidRepo.Repositories.PortableExpressions</c>). Anything outside it throws
     /// <see cref="NotSupportedException"/>, as a real provider would. Defaults to <see langword="true"/>.
     /// </summary>
-    public bool StrictConditions { get; set; } = true;
+    public bool StrictConditions
+    {
+        get;
+        set => field = Settable(value);
+    } = true;
 
     /// <summary>
     /// Gets or sets a value indicating whether selectors are checked against the subset every provider runs in the
@@ -46,7 +51,11 @@ public sealed class InMemoryStoreOptions
     /// Separate from <see cref="StrictConditions"/> because a provider may legitimately run a selector in memory, so
     /// a test suite may want to relax only this one.
     /// </remarks>
-    public bool StrictSelectors { get; set; } = true;
+    public bool StrictSelectors
+    {
+        get;
+        set => field = Settable(value);
+    } = true;
 
     /// <summary>
     /// Gets or sets how entities are copied into and out of the store. Defaults to <see cref="EntityCloner.Default"/>.
@@ -54,7 +63,7 @@ public sealed class InMemoryStoreOptions
     public IEntityCloner Cloner
     {
         get;
-        set => field = value ?? throw new ArgumentNullException(nameof(value));
+        set => field = Settable(value ?? throw new ArgumentNullException(nameof(value)));
     } = EntityCloner.Default;
 
     internal IReadOnlyCollection<MethodInfo> AllowedMethods => _allowedMethods;
@@ -71,6 +80,7 @@ public sealed class InMemoryStoreOptions
     public InMemoryStoreOptions AllowMethod(MethodInfo method)
     {
         ArgumentNullException.ThrowIfNull(method);
+        EnsureNotFrozen();
         _allowedMethods.Add(method);
         return this;
     }
@@ -87,6 +97,7 @@ public sealed class InMemoryStoreOptions
         where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(factory);
+        EnsureNotFrozen();
         _keyGenerators[typeof(TKey)] = () => new KeySequence<TKey>(factory());
         return this;
     }
@@ -106,6 +117,7 @@ public sealed class InMemoryStoreOptions
         where TPrincipal : class
     {
         ArgumentNullException.ThrowIfNull(foreignKey);
+        EnsureNotFrozen();
 
         var body = foreignKey.Body is UnaryExpression { NodeType: ExpressionType.Convert } conversion ? conversion.Operand : foreignKey.Body;
 
@@ -118,6 +130,24 @@ public sealed class InMemoryStoreOptions
         var read = foreignKey.Compile();
         _foreignKeys.Add(new ForeignKey(typeof(TDependent), typeof(TPrincipal), property.Name, dependent => read((TDependent)dependent)));
         return this;
+    }
+
+    /// <summary>
+    /// Ends configuration: the store reads these options for its whole life, so a later change through a kept
+    /// reference would change open units of work mid-test.
+    /// </summary>
+    internal void Freeze() => _frozen = true;
+
+    private T Settable<T>(T value)
+    {
+        EnsureNotFrozen();
+        return value;
+    }
+
+    private void EnsureNotFrozen()
+    {
+        if (_frozen)
+            throw new InvalidOperationException("The options of an InMemoryStore can't change once the store is created. Set them in its constructor.");
     }
 
     /// <summary>Creates the key sequence of one entity type, or <see langword="null"/> when its keys aren't generated.</summary>

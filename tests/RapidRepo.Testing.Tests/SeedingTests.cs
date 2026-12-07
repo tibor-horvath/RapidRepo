@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using RapidRepo.Repositories;
 using RapidRepo.Testing.Tests.TestData;
+using Ticket = RapidRepo.Testing.Tests.TestData.Ticket;
 
 namespace RapidRepo.Testing.Tests;
 
@@ -133,6 +134,54 @@ public class SeedingTests
     }
 
     [Fact]
+    public void Seed_GeneratedAndExplicitKeys_InEitherOrder_KeepEveryRow()
+    {
+        var reversed = new InMemoryStore();
+
+        _store.Seed(new Product { Name = "Generated" }, new Product { Id = 1, Name = "Explicit" });
+        reversed.Seed(new Product { Id = 1, Name = "Explicit" }, new Product { Name = "Generated" });
+
+        _store.Rows<Product>().Select(p => p.Name).Should().BeEquivalentTo(["Generated", "Explicit"]);
+        reversed.Rows<Product>().Select(p => p.Name).Should().BeEquivalentTo(["Generated", "Explicit"]);
+    }
+
+    [Fact]
+    public void Seed_ThatFails_TakesBackTheKeysItGenerated()
+    {
+        var store = new InMemoryStore(options => options.UseKeyGenerator(() => new FixedKeyGenerator(7)));
+        store.Seed(new Ticket { Id = 7, Title = "Taken" });
+        var ticket = new Ticket { Title = "Collides" };
+
+        var seed = () => store.Seed(ticket);
+
+        seed.Should().Throw<InvalidOperationException>().WithMessage("*'7'*");
+        ticket.Id.Should().Be(0);
+        store.Rows<Ticket>().Select(t => t.Title).Should().Equal("Taken");
+    }
+
+    [Fact]
+    public void Options_CantChange_OnceTheStoreIsCreated()
+    {
+        InMemoryStoreOptions? kept = null;
+        _ = new InMemoryStore(options => kept = options);
+
+        Action change = () => kept!.StrictConditions = false;
+
+        change.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void ACloner_ThatUsesItsStore_Throws_InsteadOfHanging()
+    {
+        InMemoryStore? store = null;
+        store = new InMemoryStore(options => options.Cloner = new StoreReadingCloner(() => store!));
+
+        var seed = () => store.Seed(new Product());
+
+        seed.Should().Throw<InvalidOperationException>().WithMessage("*must not*");
+    }
+
+    [Fact]
     public void Rows_ReturnsCopies()
     {
         _store.Seed(new Product { Name = "Stored" });
@@ -140,5 +189,25 @@ public class SeedingTests
         _store.Rows<Product>().Single().Name = "Changed";
 
         _store.Rows<Product>().Single().Name.Should().Be("Stored");
+    }
+
+    private sealed class FixedKeyGenerator(short key) : IKeyGenerator<short>
+    {
+        public short Next() => key;
+
+        public void Observe(short observed)
+        {
+        }
+    }
+
+    private sealed class StoreReadingCloner(Func<InMemoryStore> store) : IEntityCloner
+    {
+        public object Clone(object entity)
+        {
+            _ = store().Rows<Product>();
+            return EntityCloner.Default.Clone(entity);
+        }
+
+        public bool AreEqual(object original, object current) => EntityCloner.Default.AreEqual(original, current);
     }
 }

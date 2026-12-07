@@ -19,6 +19,9 @@ public class PortableExpressionsTests
     public sealed class Address
     {
         public string City { get; set; } = "";
+
+        /// <summary>A method named CompareTo that implements no comparison contract.</summary>
+        public int CompareTo(string other) => string.CompareOrdinal(City, other);
     }
 
     public sealed class Item : BaseEntity<int>
@@ -36,6 +39,10 @@ public class PortableExpressionsTests
         public Address Address { get; set; } = new();
 
         public List<Owner> Owners { get; set; } = [];
+
+        public List<int> Scores { get; set; } = [];
+
+        public Guid Code { get; set; }
     }
 
     private sealed record Row(string Name, int Rank);
@@ -65,6 +72,7 @@ public class PortableExpressionsTests
             i => i.Name.CompareTo(name) <= 0,
             i => i.Rank > name.ToUpperInvariant().Length,
             i => i.OwnerId != null,
+            i => i.Code.CompareTo(Guid.Empty) > 0,
         };
     }
 
@@ -84,6 +92,7 @@ public class PortableExpressionsTests
         { i => i.Owner!.Name == "x", "*Owner*navigates*" },
         { i => i.Name.StartsWith(i.Note!), "*StartsWith*" },
         { i => i.Owners.Any(), "*Any*" },
+        { i => i.Address.CompareTo("x") > 0, "*CompareTo*" },
     };
 
     [Theory]
@@ -118,6 +127,19 @@ public class PortableExpressionsTests
     }
 
     [Fact]
+    public void EnsureCondition_AnAllowedMethod_MayTakeTheEntityItself()
+    {
+        Expression<Func<Item, bool>> condition = i => IsVip(i);
+        var isVip = typeof(PortableExpressionsTests).GetMethod(nameof(IsVip), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        var allowed = () => PortableExpressions.EnsureCondition(condition, [isVip]);
+        var notAllowed = () => PortableExpressions.EnsureCondition(condition);
+
+        allowed.Should().NotThrow();
+        notAllowed.Should().Throw<NotSupportedException>();
+    }
+
+    [Fact]
     public void EnsureCondition_Null_Throws()
     {
         var check = () => PortableExpressions.EnsureCondition(null!);
@@ -133,8 +155,21 @@ public class PortableExpressionsTests
         Expression<Func<Item, object>> boxed = i => i.Rank;
         Expression<Func<Item, string>> name = i => i.Name;
 
+        Expression<Func<Item, object?>> nullable = i => i.OwnerId;
+
         PortableExpressions.EnsureSortKey(boxed);
         PortableExpressions.EnsureSortKey(name);
+        PortableExpressions.EnsureSortKey(nullable);
+    }
+
+    [Fact]
+    public void EnsureSortKey_WithoutTheEntityParameter_Throws()
+    {
+        Expression<Func<int>> key = () => 1;
+
+        var check = () => PortableExpressions.EnsureSortKey(key);
+
+        check.Should().Throw<NotSupportedException>().WithMessage("*sort key*");
     }
 
     public static TheoryData<Expression<Func<Item, object?>>> NonPortableSortKeys() => new()
@@ -143,6 +178,8 @@ public class PortableExpressionsTests
         i => i.Address.City,
         i => i.Rank + 1,
         i => i.Owner,
+        i => i.Address,
+        i => i.Scores,
     };
 
     [Theory]
@@ -198,4 +235,6 @@ public class PortableExpressionsTests
     private static bool Same<T>(T left, T right) => EqualityComparer<T>.Default.Equals(left, right);
 
     private static string Describe(Item item) => item.Name;
+
+    private static bool IsVip(Item item) => item.Rank > 10;
 }

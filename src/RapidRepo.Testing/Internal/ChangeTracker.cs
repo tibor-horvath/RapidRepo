@@ -13,11 +13,25 @@ internal enum EntryState
 }
 
 /// <summary>An entity a unit of work tracks: read through it, or staged in it.</summary>
-internal sealed class TrackedEntry(Type table, object entity, EntryState state, object? original)
+internal sealed class TrackedEntry
 {
-    public Type Table { get; } = table;
+    // The key of a row the entry stands for, fixed once known: an update or removal writes that row.
+    private RowKey? _rowKey;
 
-    public object Entity { get; } = entity;
+    public TrackedEntry(Type table, object entity, EntryState state, object? original)
+    {
+        Table = table;
+        Entity = entity;
+        State = state;
+        Original = original;
+
+        if (state != EntryState.Added)
+            EstablishKey();
+    }
+
+    public Type Table { get; }
+
+    public object Entity { get; }
 
     public EntryState State
     {
@@ -29,13 +43,13 @@ internal sealed class TrackedEntry(Type table, object entity, EntryState state, 
 
             field = value;
         }
-    } = state;
+    }
 
     /// <summary>
     /// A copy of the entity as it was read or attached, or the stored row for an untracked update;
     /// <see langword="null"/> for an insert, or an update of a row that wasn't found.
     /// </summary>
-    public object? Original { get; set; } = original;
+    public object? Original { get; set; }
 
     /// <summary>
     /// Whether the commit writes only the fields that differ from <see cref="Original"/>, as for a tracked entity
@@ -43,8 +57,28 @@ internal sealed class TrackedEntry(Type table, object entity, EntryState state, 
     /// </summary>
     public bool Partial { get; set; }
 
-    /// <summary>The key, or <see langword="null"/> while it is unset (an insert whose key is generated on commit).</summary>
-    public RowKey? Key => EntityKeys.Get(Entity) is { } key && !EntityKeys.IsUnset(key) ? new RowKey(Table, key) : null;
+    /// <summary>
+    /// The key: the row's key once the entity stands for a stored row, otherwise the entity's current key, or
+    /// <see langword="null"/> while it is unset (an insert whose key is generated on commit).
+    /// </summary>
+    public RowKey? Key => _rowKey ?? CurrentKey;
+
+    private RowKey? CurrentKey => EntityKeys.Get(Entity) is { } key && !EntityKeys.IsUnset(key) ? new RowKey(Table, key) : null;
+
+    /// <summary>Fixes the key to the entity's current one: it now stands for that stored row.</summary>
+    public void EstablishKey() => _rowKey = CurrentKey;
+
+    /// <summary>Throws when the application changed the key of an entity that stands for a stored row.</summary>
+    /// <exception cref="InvalidOperationException">The key changed.</exception>
+    public void EnsureKeyUnchanged()
+    {
+        if (_rowKey is { } key && CurrentKey != key)
+        {
+            throw new InvalidOperationException(
+                $"The key of a tracked {Table.Name} changed from '{key.Key}' to '{EntityKeys.Get(Entity)}'. A key can't " +
+                "change once the entity is stored; add a new entity instead. (EF Core refuses this too.)");
+        }
+    }
 
     /// <summary>The staged change the commit sees for this entry, kept until the state changes.</summary>
     public InMemoryStagedChange? Change { get; private set; }
@@ -185,6 +219,8 @@ internal sealed class ChangeTracker(IEntityCloner cloner)
     {
         foreach (var entry in _entries)
         {
+            entry.EnsureKeyUnchanged();
+
             if (entry.State == EntryState.Unchanged && !cloner.AreEqual(entry.Original!, entry.Entity))
             {
                 entry.State = EntryState.Modified;
@@ -205,6 +241,7 @@ internal sealed class ChangeTracker(IEntityCloner cloner)
             entry.State = EntryState.Unchanged;
             entry.Original = cloner.Clone(entry.Entity);
             entry.Partial = false;
+            entry.EstablishKey();
         }
     }
 

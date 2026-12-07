@@ -64,7 +64,7 @@ Ordering, windows, tracking, `ReadOptions` and query translation stay in your sp
 - `Max` and `Min` follow LINQ on an empty set: `InvalidOperationException` for a non-nullable value, `null` for a nullable one.
 - Translate `Expression<Func<TEntity, bool>>` conditions for your store. Throw `NotSupportedException` for expressions you cannot translate; never fall back to filtering on the client. Every provider must support at least the conditions below; `QueryExpressionConformanceTests` checks them.
 - Run selectors in the store when you can. A provider that cannot translate them may load the matching rows and apply the compiled selector in memory: the result is the same, only more columns are read. Filtering, sorting and paging must still happen in the store.
-- Translate `SortOrder<TEntity>.Keys` into your ordering. Each key is a direct property access; throw `NotSupportedException` for anything else you cannot translate.
+- Translate `SortOrder<TEntity>.Keys` into your ordering. Each key is a direct access to a property holding a single value; throw `NotSupportedException` for anything else you cannot translate.
 - `PortableExpressions.EnsureCondition`, `EnsureSortKey` and `EnsureSelector` check an expression against the subset every provider must translate, and throw `NotSupportedException` naming the part outside it. A provider that translates more than the subset doesn't need them; a test double that should fail where a database would, such as `RapidRepo.Testing`, calls them before running an expression.
 - If you override a paged read, keep its rules: `Paging.EnsureValid` first, `Paging.DefaultOrder<TEntity, TKey>()` without a sort order, and `ArgumentException` for a windowed specification.
 - Exclude soft-deleted entities unless `ReadOptions.IncludeDeleted` is set. Use only the `ReadOptions` and `ReadOptions<TEntity>` members of options meant for another provider, and only `IncludeDeleted` of `ReadOptions<TOther>` meant for another entity type.
@@ -82,7 +82,7 @@ Ordering, windows, tracking, `ReadOptions` and query translation stay in your sp
 | `Contains` on an in-memory collection of values | `p => ids.Contains(p.Id)`, `p => names.Contains(p.Name)` |
 | Comparisons of `DateTime` properties, in chronological order | `p => p.CreatedAt >= since` |
 | An instance `Equals` with one argument, compared for equality. `ById` builds one | `p => id.Equals(p.Id)` |
-| `string.Compare(a, b)` and `CompareTo`, compared against a value. Keyset reads build them | `p => string.Compare(p.Name, after) > 0` |
+| `string.Compare(a, b)`, and a `CompareTo` that implements `IComparable<T>` or `IComparable`, compared against a value. Keyset reads build them | `p => string.Compare(p.Name, after) > 0` |
 | Property access on the entity and its non-entity members, but not navigation to another entity | `p => p.Name.Length > 3` |
 | Conversions, such as lifting a value to its nullable type | `p => p.ParentId == id` with a nullable `ParentId` |
 

@@ -34,7 +34,10 @@ internal sealed class SequentialKeyGenerator<TKey>(Func<TKey, TKey> increment) :
     }
 }
 
-/// <summary>Sequential (version 7) <see cref="Guid"/>s, so keys sort in insertion order as they often do in a database.</summary>
+/// <summary>
+/// Version 7 <see cref="Guid"/>s. Keys created in different milliseconds sort by creation time; keys created in the same
+/// millisecond have no guaranteed order.
+/// </summary>
 internal sealed class GuidKeyGenerator : IKeyGenerator<Guid>
 {
     public Guid Next() => Guid.CreateVersion7();

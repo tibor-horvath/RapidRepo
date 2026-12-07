@@ -59,7 +59,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => Any(specification, options));
+        Async(() => Any(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override long Count(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
@@ -70,7 +70,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => Count(specification, options));
+        Async(() => Count(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override TValue Max<TValue>(
@@ -85,7 +85,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => Max(selector, specification, options));
+        Async(() => Max(selector, specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override TValue Min<TValue>(
@@ -100,7 +100,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => Min(selector, specification, options));
+        Async(() => Min(selector, specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override TEntity? GetFirstOrDefault(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
@@ -116,7 +116,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => GetFirstOrDefault(specification, options));
+        Async(() => GetFirstOrDefault(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override Task<TResult?> GetFirstOrDefaultAsync<TResult>(
@@ -124,7 +124,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default)
         where TResult : default =>
-        Async(() => GetFirstOrDefault(specification, options));
+        Async(() => GetFirstOrDefault(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override TEntity GetFirst(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
@@ -139,14 +139,14 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => GetFirst(specification, options));
+        Async(() => GetFirst(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override Task<TResult> GetFirstAsync<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => GetFirst(specification, options));
+        Async(() => GetFirst(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override TEntity? GetSingleOrDefault(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
@@ -162,7 +162,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => GetSingleOrDefault(specification, options));
+        Async(() => GetSingleOrDefault(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override Task<TResult?> GetSingleOrDefaultAsync<TResult>(
@@ -170,7 +170,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default)
         where TResult : default =>
-        Async(() => GetSingleOrDefault(specification, options));
+        Async(() => GetSingleOrDefault(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override TEntity GetSingle(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
@@ -185,14 +185,14 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => GetSingle(specification, options));
+        Async(() => GetSingle(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override Task<TResult> GetSingleAsync<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => GetSingle(specification, options));
+        Async(() => GetSingle(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override IEnumerable<TEntity> GetAll(Specification<TEntity>? specification = null, ReadOptions? options = null) =>
@@ -207,14 +207,14 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
         Specification<TEntity>? specification = null,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => GetAll(specification, options));
+        Async(() => GetAll(specification, options), cancellationToken);
 
     /// <inheritdoc />
     public override Task<IEnumerable<TResult>> GetAllAsync<TResult>(
         Specification<TEntity, TResult> specification,
         ReadOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        Async(() => GetAll(specification, options));
+        Async(() => GetAll(specification, options), cancellationToken);
 
     // ── Writes, delegated: C# has no multiple inheritance from the two abstract bases. ─────────────────────────────
 
@@ -285,7 +285,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
     private IQueryable<TEntity> Rows(Specification<TEntity>? specification, ReadOptions? options, bool ordered = true)
     {
         Session.Rules.CheckRead(specification, options);
-        return NullSafe(SpecificationEvaluator.Apply<TEntity, TKey>(Source(options), specification, ordered));
+        return Runnable(SpecificationEvaluator.Apply<TEntity, TKey>(Source(options), specification, ordered));
     }
 
     private IQueryable<TResult> Projection<TResult>(Specification<TEntity, TResult> specification, ReadOptions? options, bool ordered = true)
@@ -294,7 +294,7 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
 
         Session.Rules.CheckRead(specification, options);
         Session.Rules.CheckSelector(specification.Selector);
-        return NullSafe(SpecificationEvaluator.Project<TEntity, TKey, TResult>(Source(options), specification, ordered));
+        return Runnable(SpecificationEvaluator.Project<TEntity, TKey, TResult>(Source(options), specification, ordered));
     }
 
     /// <summary>The values an aggregate such as <c>Max</c> compares.</summary>
@@ -307,23 +307,36 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
 
         Session.Rules.CheckRead(specification, options);
         Session.Rules.CheckSelector(selector);
-        return NullSafe(SpecificationEvaluator.Apply<TEntity, TKey>(Source(options), specification, ordered: false).Select(selector));
+        return Runnable(SpecificationEvaluator.Apply<TEntity, TKey>(Source(options), specification, ordered: false).Select(selector));
     }
 
     private IQueryable<TEntity> Source(ReadOptions? options) => Session.ReadRows<TEntity>(options).AsQueryable();
 
-    private static IQueryable<T> NullSafe<T>(IQueryable<T> query) =>
-        query.Provider.CreateQuery<T>(NullSafeStrings.Rewrite(query.Expression));
+    /// <summary>
+    /// The query as a database would run it: captured values evaluated once, and string matches that never match
+    /// <see langword="null"/>.
+    /// </summary>
+    private static IQueryable<T> Runnable<T>(IQueryable<T> query) =>
+        query.Provider.CreateQuery<T>(NullSafeStrings.Rewrite(CapturedValues.Evaluate(query.Expression)));
 
-    /// <summary>The unit of work's instance of a row just read, unless the read doesn't track.</summary>
+    /// <summary>
+    /// The unit of work's instance of a row just read, unless the read doesn't track. Options typed for another
+    /// entity type say nothing about tracking this one.
+    /// </summary>
     private TEntity? Tracked(TEntity? row, ReadOptions? options) =>
-        row is not null && (options ?? ReadOptions.Default).Track
+        row is not null && (options is null || options.Track || ReadOptionsTarget.IsForOtherEntity(options, typeof(TEntity)))
             ? (TEntity)Session.Tracker.Track(typeof(TEntity), row)
             : row;
 
-    /// <summary>Runs a read synchronously, reporting any failure through the task, as an asynchronous read would.</summary>
-    private static Task<T> Async<T>(Func<T> read)
+    /// <summary>
+    /// Runs a read synchronously, reporting cancellation and any failure through the task, as an asynchronous read
+    /// would.
+    /// </summary>
+    private static Task<T> Async<T>(Func<T> read, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled<T>(cancellationToken);
+
         try
         {
             return Task.FromResult(read());
@@ -364,6 +377,9 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
 
         protected override ValueTask StageInsertAsync(TEntity entity, CancellationToken cancellationToken)
         {
+            if (cancellationToken.IsCancellationRequested)
+                return ValueTask.FromCanceled(cancellationToken);
+
             StageInsert(entity);
             return ValueTask.CompletedTask;
         }
@@ -384,7 +400,9 @@ public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity,
             ?? owner.GetById(id, includeDeleted ? IncludingDeleted : ReadOptions.Default);
 
         protected override ValueTask<TEntity?> FindForWriteAsync(TKey id, bool includeDeleted, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(FindForWrite(id, includeDeleted));
+            cancellationToken.IsCancellationRequested
+                ? ValueTask.FromCanceled<TEntity?>(cancellationToken)
+                : ValueTask.FromResult(FindForWrite(id, includeDeleted));
 
         /// <summary>A copy of the stored row of <paramref name="entity"/>, as the original of an untracked update.</summary>
         private object? Stored(TEntity entity) =>

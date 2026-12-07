@@ -63,4 +63,103 @@ public class EntityClonerTests
 
         Cloner.AreEqual(original, product).Should().BeTrue();
     }
+
+    [Fact]
+    public void Clone_CopiesOwnedElementsOfACollection_AndAreEqualSeesThemChange()
+    {
+        var holder = new Holder();
+        holder.Boxes.Add(new Dimensions { Width = 1 });
+
+        var copy = (Holder)Cloner.Clone(holder);
+        holder.Boxes[0].Width = 5;
+
+        copy.Boxes[0].Width.Should().Be(1);
+        Cloner.AreEqual(copy, holder).Should().BeFalse();
+        Cloner.AreEqual(copy, Cloner.Clone(copy)).Should().BeTrue("an unchanged copy is no change");
+    }
+
+    [Fact]
+    public void Clone_KeepsACollectionsComparer()
+    {
+        var holder = new Holder();
+        holder.Tags.Add("new");
+
+        var copy = (Holder)Cloner.Clone(holder);
+
+        copy.Tags.Should().NotBeSameAs(holder.Tags);
+        copy.Tags.Contains("NEW").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Clone_CopiesAStructsMutableReferences()
+    {
+        var holder = new Holder { Pair = new Pair { Values = [1] } };
+
+        var copy = (Holder)Cloner.Clone(holder);
+        holder.Pair.Values.Add(2);
+
+        copy.Pair.Values.Should().Equal(1);
+        Cloner.AreEqual(copy, holder).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AreEqual_ComparesAnOwnedObjectAgainstEachObjectItIsPairedWith()
+    {
+        var shared = new Dimensions { Width = 1 };
+        var original = new Holder { A = shared, B = shared };
+        var current = new Holder { A = new Dimensions { Width = 1 }, B = new Dimensions { Width = 2 } };
+
+        Cloner.AreEqual(original, current).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Clone_OfAMutableFrameworkType_Throws_PointingToACustomCloner()
+    {
+        var clone = () => Cloner.Clone(new WithBuilder());
+
+        clone.Should().Throw<NotSupportedException>().WithMessage("*StringBuilder*IEntityCloner*");
+    }
+
+    [Fact]
+    public void Clone_OfACollectionItCantRebuild_Throws_RatherThanSharingIt()
+    {
+        var clone = () => Cloner.Clone(new WithBag());
+
+        clone.Should().Throw<NotSupportedException>().WithMessage("*Bag*IEntityCloner*");
+    }
+
+    private sealed class Holder
+    {
+        public List<Dimensions> Boxes { get; } = [];
+
+        public HashSet<string> Tags { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public Pair Pair { get; set; }
+
+        public Dimensions? A { get; set; }
+
+        public Dimensions? B { get; set; }
+    }
+
+    private struct Pair
+    {
+        public List<int> Values;
+    }
+
+    private sealed class WithBuilder
+    {
+        public System.Text.StringBuilder Text { get; } = new("text");
+    }
+
+    private sealed class WithBag
+    {
+        public Bag Items { get; } = new("a");
+    }
+
+    private sealed class Bag(params string[] items) : IEnumerable<string>
+    {
+        public IEnumerator<string> GetEnumerator() => ((IEnumerable<string>)items).GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 }

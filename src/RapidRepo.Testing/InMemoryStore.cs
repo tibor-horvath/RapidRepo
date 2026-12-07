@@ -35,6 +35,7 @@ public sealed class InMemoryStore
     {
         var options = new InMemoryStoreOptions();
         configure?.Invoke(options);
+        options.Freeze();
         Options = options;
     }
 
@@ -52,8 +53,8 @@ public sealed class InMemoryStore
     /// <remarks>
     /// <para>
     /// A key left at its default (<c>0</c>, <see cref="Guid.Empty"/>) is generated, the same way an insert generates
-    /// one, and written back to the given entity. A key the caller set is kept, and later generated keys never
-    /// collide with it.
+    /// one, and written back to the given entity. A key the caller set is kept, and generated keys never collide with
+    /// it, whatever the order of the entities.
     /// </para>
     /// <para>
     /// The store keeps copies, so changing the given objects afterwards doesn't change stored state. The rows are
@@ -64,7 +65,7 @@ public sealed class InMemoryStore
     /// <param name="entities">The entities, of any entity types.</param>
     /// <exception cref="InvalidOperationException">
     /// A key is already in the store or given twice, or an entity has no key and its key type can't be generated.
-    /// Nothing is stored.
+    /// Nothing is stored, and no key is written back.
     /// </exception>
     public void Seed(params object[] entities) => Seed((IEnumerable<object>)entities);
 
@@ -79,28 +80,8 @@ public sealed class InMemoryStore
 
         using var held = Lock.Enter();
 
-        // Every check first, so nothing is stored when one fails.
-        var given = new HashSet<RowKey>();
-        foreach (var entity in rows)
-        {
-            var table = entity.GetType();
-            var key = EntityKeys.Get(entity);
-
-            if (EntityKeys.IsUnset(key))
-            {
-                EnsureGenerated(table);
-            }
-            else if (!given.Add(new RowKey(table, key!)) || Committed.Find(new RowKey(table, key!)) is not null)
-            {
-                throw DuplicateKey(table, key!);
-            }
-        }
-
-        foreach (var entity in rows)
-        {
-            var key = AssignKey(entity.GetType(), entity);
-            Committed.Put(new RowKey(entity.GetType(), key), Options.Cloner.Clone(entity));
-        }
+        foreach (var (key, row) in PrepareInserts(Committed, [.. rows.Select(e => (e.GetType(), e))]))
+            Committed.Put(key, row);
     }
 
     /// <summary>
@@ -112,29 +93,74 @@ public sealed class InMemoryStore
     public IReadOnlyList<TEntity> Rows<TEntity>()
         where TEntity : class
     {
-        using var held = Lock.Enter();
-        return [.. Committed.Rows(typeof(TEntity)).Select(row => (TEntity)Options.Cloner.Clone(row))];
+        List<object> rows;
+
+        using (Lock.Enter())
+            rows = [.. Committed.Rows(typeof(TEntity))];
+
+        // Stored rows are never changed in place, so they can be copied after the lock is released.
+        return [.. rows.Select(row => (TEntity)Options.Cloner.Clone(row))];
     }
 
     /// <summary>
-    /// Gives <paramref name="entity"/> a generated key when it has none, and otherwise moves the key sequence past its
-    /// key. Called under the lock.
+    /// Gives each insert its key and copies it, before anything is written: keys set by the caller are checked and
+    /// observed first, so a generated key never collides with one of them. When anything fails, the keys generated
+    /// here are taken back from the entities and nothing is written. Called under the lock.
     /// </summary>
-    /// <returns>The entity's key.</returns>
-    internal object AssignKey(Type table, object entity)
+    /// <param name="view">The rows the inserts are checked against.</param>
+    /// <param name="inserts">The entities to insert, with their tables.</param>
+    /// <returns>The rows to write.</returns>
+    /// <exception cref="InvalidOperationException">A key is already used or given twice, or can't be generated.</exception>
+    internal List<(RowKey Key, object Row)> PrepareInserts(IRowSet view, IReadOnlyList<(Type Table, object Entity)> inserts)
     {
-        var key = EntityKeys.Get(entity);
+        var keys = new HashSet<RowKey>();
+        var generated = new List<object>();
 
-        if (EntityKeys.IsUnset(key))
+        try
         {
-            key = EnsureGenerated(table).Next();
-            EntityKeys.Set(entity, key);
-            return key;
-        }
+            foreach (var (table, entity) in inserts)
+            {
+                if (EntityKeys.Get(entity) is { } key && !EntityKeys.IsUnset(key))
+                {
+                    Reserve(view, keys, new RowKey(table, key));
+                    Lock.Callback(() => KeySequence(table)?.Observe(key));
+                }
+                else
+                {
+                    EnsureGenerated(table);
+                }
+            }
 
-        KeySequence(table)?.Observe(key!);
-        return key!;
+            var prepared = new List<(RowKey, object)>(inserts.Count);
+
+            foreach (var (table, entity) in inserts)
+            {
+                var key = EntityKeys.Get(entity);
+
+                if (EntityKeys.IsUnset(key))
+                {
+                    key = Lock.Callback(() => EnsureGenerated(table).Next());
+                    EntityKeys.Set(entity, key);
+                    generated.Add(entity);
+                    Reserve(view, keys, new RowKey(table, key));
+                }
+
+                prepared.Add((new RowKey(table, key!), CloneRow(entity)));
+            }
+
+            return prepared;
+        }
+        catch
+        {
+            foreach (var entity in generated)
+                EntityKeys.Reset(entity);
+
+            throw;
+        }
     }
+
+    /// <summary>A copy of <paramref name="row"/>, made while the lock is held.</summary>
+    internal object CloneRow(object row) => Lock.Callback(() => Options.Cloner.Clone(row));
 
     internal static InvalidOperationException DuplicateKey(Type table, object key) =>
         new($"A {table.Name} with the key '{key}' already exists. Nothing was written.");
@@ -147,10 +173,16 @@ public sealed class InMemoryStore
             $"The {table.Name} has no key, and the store doesn't generate {EntityKeys.KeyType(table).Name} keys. Set " +
             $"its Id, or register a generator with {nameof(InMemoryStoreOptions)}.{nameof(InMemoryStoreOptions.UseKeyGenerator)}.");
 
+    private static void Reserve(IRowSet view, HashSet<RowKey> keys, RowKey key)
+    {
+        if (!keys.Add(key) || view.Find(key) is not null)
+            throw DuplicateKey(key.Table, key.Key);
+    }
+
     private IKeySequence? KeySequence(Type table)
     {
         if (!_keys.TryGetValue(table, out var sequence))
-            _keys[table] = sequence = Options.CreateKeySequence(EntityKeys.KeyType(table));
+            _keys[table] = sequence = Lock.Callback(() => Options.CreateKeySequence(EntityKeys.KeyType(table)));
 
         return sequence;
     }

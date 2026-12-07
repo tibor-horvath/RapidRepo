@@ -123,7 +123,29 @@ public abstract class QueryExpressionConformanceTests<TStore> : ConformanceTests
         InNewSession(s => s.Notes().Count(n => n.CreatedAt <= T2)).Should().Be(2);
     }
 
+    [Fact]
+    public void CapturedMethodCalls_RunOncePerQuery_NotOncePerRow()
+    {
+        SeedNamed();
+        var limit = new CallCounter();
+
+        Names(w => w.Rank > limit.Return(1)).Should().BeEquivalentTo(["Bravo", "Charlie", "100%_off"]);
+
+        limit.Calls.Should().Be(1, "a captured value is evaluated before the query runs, like a query parameter");
+    }
+
     private static int Increment(int value) => value + 1;
+
+    private sealed class CallCounter
+    {
+        public int Calls { get; private set; }
+
+        public int Return(int value)
+        {
+            Calls++;
+            return value;
+        }
+    }
 
     private List<string> Names(Expression<Func<Widget, bool>> condition) =>
         InNewSession(s => s.Widgets().GetAll(condition).Select(w => w.Name).ToList());

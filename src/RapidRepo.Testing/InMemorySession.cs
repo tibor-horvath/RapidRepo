@@ -19,6 +19,7 @@ namespace RapidRepo.Testing;
 public sealed class InMemorySession
 {
     private readonly Func<Type, object> _requireReadTenant;
+    private readonly List<TenantExpectation> _tenantExpectations = [];
 
     internal InMemorySession(InMemoryStore store, TimeProvider clock, Func<Type, object> requireReadTenant)
     {
@@ -56,17 +57,35 @@ public sealed class InMemorySession
     {
         // Resolved before taking the lock: it may call the application's tenant provider.
         var visible = Visibility<TEntity>(options);
+        List<object> rows;
 
-        using var held = Store.Lock.Enter();
-        return [.. View.Rows(typeof(TEntity)).Where(visible).Select(row => (TEntity)Cloner.Clone(row))];
+        using (Store.Lock.Enter())
+            rows = [.. View.Rows(typeof(TEntity)).Where(visible)];
+
+        // Stored rows are never changed in place, so they can be copied after the lock is released.
+        return [.. rows.Select(row => (TEntity)Cloner.Clone(row))];
     }
 
     /// <summary>A copy of the stored row with <paramref name="key"/>, whatever its tenant or deletion state.</summary>
     internal object? FindStored(RowKey key)
     {
-        using var held = Store.Lock.Enter();
-        return View.Find(key) is { } row ? Cloner.Clone(row) : null;
+        object? row;
+
+        using (Store.Lock.Enter())
+            row = View.Find(key);
+
+        return row is null ? null : Cloner.Clone(row);
     }
+
+    /// <summary>
+    /// Records the tenant a commit's tenant rules saw on a stored row, so the write checks, under the lock, that the
+    /// row still belongs to it.
+    /// </summary>
+    internal void ExpectTenant(RowKey key, object? tenant, object entity) =>
+        _tenantExpectations.Add(new TenantExpectation(key, tenant, entity));
+
+    /// <summary>Forgets the tenants recorded for an earlier commit, before a commit's tenant rules run.</summary>
+    internal void ClearTenantExpectations() => _tenantExpectations.Clear();
 
     /// <summary>Writes the staged changes, or nothing when any of them can't be written.</summary>
     internal void Persist(IReadOnlyList<InMemoryStagedChange> changes)
@@ -80,7 +99,7 @@ public sealed class InMemorySession
     /// <inheritdoc cref="Persist" />
     internal async Task PersistAsync(IReadOnlyList<InMemoryStagedChange> changes, CancellationToken cancellationToken)
     {
-        using (await Store.Lock.EnterAsync(cancellationToken))
+        using (await Store.Lock.EnterAsync(cancellationToken).ConfigureAwait(false))
             Write(changes);
 
         Tracker.AcceptChanges();
@@ -99,7 +118,7 @@ public sealed class InMemorySession
 
         Transaction = null;
 
-        using (await Store.Lock.EnterAsync(cancellationToken))
+        using (await Store.Lock.EnterAsync(cancellationToken).ConfigureAwait(false))
             transaction.MergeInto(Store.Committed);
     }
 
@@ -126,65 +145,80 @@ public sealed class InMemorySession
     }
 
     /// <summary>
-    /// Checks every change against the rows this session sees, then writes them all: two phases, so a failed check
-    /// writes nothing. Called under the store's lock.
+    /// Checks every change against the rows this session sees and prepares every row to write, then writes them all:
+    /// a failed check, or a key or copy that can't be made, writes nothing. Called under the store's lock.
     /// </summary>
     private void Write(IReadOnlyList<InMemoryStagedChange> changes)
     {
         var view = View;
-        Check(view, changes);
+        CheckConflicts(view, changes);
+        CheckTenants(view);
+
+        List<(RowKey Key, object? Row)> writes =
+        [
+            .. Store.PrepareInserts(
+                view,
+                [.. changes.Where(c => c.State == UnitOfWork.StagedChangeState.Added).Select(c => (c.Entry.Table, c.Entry.Entity))])
+                .Select(insert => (insert.Key, (object?)insert.Row)),
+        ];
 
         foreach (var change in changes)
         {
-            var entry = change.Entry;
+            if (change.State == UnitOfWork.StagedChangeState.Modified)
+                writes.Add((change.Entry.Key!.Value, UpdatedRow(view.Find(change.Entry.Key!.Value)!, change.Entry)));
+            else if (change.State == UnitOfWork.StagedChangeState.Deleted)
+                writes.Add((change.Entry.Key!.Value, null));
+        }
 
-            switch (change.State)
-            {
-                case UnitOfWork.StagedChangeState.Added:
-                    var key = Store.AssignKey(entry.Table, entry.Entity);
-                    view.Put(new RowKey(entry.Table, key), Cloner.Clone(entry.Entity));
-                    break;
+        foreach (var expectation in _tenantExpectations)
+            Transaction?.ExpectTenant(expectation.Key, expectation.Tenant, expectation.Entity);
 
-                case UnitOfWork.StagedChangeState.Modified:
-                    view.Put(entry.Key!.Value, UpdatedRow(view.Find(entry.Key!.Value)!, entry));
-                    break;
+        _tenantExpectations.Clear();
 
-                case UnitOfWork.StagedChangeState.Deleted:
-                    view.Remove(entry.Key!.Value);
-                    break;
-            }
+        foreach (var (key, row) in writes)
+        {
+            if (row is null)
+                view.Remove(key);
+            else
+                view.Put(key, row);
         }
     }
 
-    /// <exception cref="InvalidOperationException">An insert's key is already used, or can't be generated.</exception>
     /// <exception cref="ConcurrencyException">
     /// An updated or removed row doesn't exist, or a versioned one no longer has the version the entity was read at.
     /// </exception>
-    private void Check(IRowSet view, IReadOnlyList<InMemoryStagedChange> changes)
+    private static void CheckConflicts(IRowSet view, IReadOnlyList<InMemoryStagedChange> changes)
     {
-        var inserted = new HashSet<RowKey>();
         var conflicts = new List<object>();
 
         foreach (var change in changes)
         {
-            var entry = change.Entry;
-
             if (change.State == UnitOfWork.StagedChangeState.Added)
-            {
-                if (entry.Key is not { } key)
-                    Store.EnsureGenerated(entry.Table);
-                else if (view.Find(key) is not null || !inserted.Add(key))
-                    throw InMemoryStore.DuplicateKey(entry.Table, key.Key);
-
                 continue;
-            }
 
             // An update or delete affects no row when the row is gone, or has moved on to another version.
+            var entry = change.Entry;
             var stored = entry.Key is { } existing ? view.Find(existing) : null;
 
             if (stored is null || (change.ExpectedVersion is { } version && ((IVersionedEntity)stored).Version != version))
                 conflicts.Add(entry.Entity);
         }
+
+        if (conflicts.Count > 0)
+            throw new ConcurrencyException(conflicts);
+    }
+
+    /// <summary>
+    /// Checks that every row whose tenant the commit's tenant rules checked still belongs to that tenant: another unit
+    /// of work may have written it between the check and this write.
+    /// </summary>
+    /// <exception cref="ConcurrencyException">A row now belongs to another tenant.</exception>
+    private void CheckTenants(IRowSet view)
+    {
+        var conflicts = _tenantExpectations
+            .Where(e => view.Find(e.Key) is { } row && !Equals(TenantTraits.GetTenantId(row), e.Tenant))
+            .Select(e => e.Entity)
+            .ToList();
 
         if (conflicts.Count > 0)
             throw new ConcurrencyException(conflicts);
@@ -197,10 +231,16 @@ public sealed class InMemorySession
     private object UpdatedRow(object stored, TrackedEntry entry)
     {
         if (!entry.Partial || entry.Original is null)
-            return Cloner.Clone(entry.Entity);
+            return Store.CloneRow(entry.Entity);
 
-        var row = Cloner.Clone(stored);
-        RowComparer.CopyChanges(entry.Original, Cloner.Clone(entry.Entity), row);
+        var row = Store.CloneRow(stored);
+        RowComparer.CopyChanges(entry.Original, Store.CloneRow(entry.Entity), row);
         return row;
     }
+
+    /// <summary>A tenant a commit's tenant rules saw on a stored row.</summary>
+    /// <param name="Key">The row.</param>
+    /// <param name="Tenant">Its tenant when checked.</param>
+    /// <param name="Entity">The entity the commit writes, for the conflict.</param>
+    internal sealed record TenantExpectation(RowKey Key, object? Tenant, object Entity);
 }
