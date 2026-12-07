@@ -133,6 +133,39 @@ public class ReadOptionsCodeFixTests
     }
 
     [Fact]
+    public async Task ConsumerIncludeExtension_IsReported_WithoutAFix()
+    {
+        // The consumer's own Include binds before EF Core's and filters too; Includes would silently drop that.
+        const string source = """
+            using System;
+            using System.Linq;
+            using System.Linq.Expressions;
+            using Microsoft.EntityFrameworkCore;
+            using Microsoft.EntityFrameworkCore.Query;
+            using RapidRepo.EntityFrameworkCore;
+
+            namespace Shop;
+
+            public static class FilteredIncludes
+            {
+                public static IIncludableQueryable<FuelEntry, Vehicle> Include(
+                    this IQueryable<FuelEntry> query, Expression<Func<FuelEntry, Vehicle>> navigation) =>
+                    EntityFrameworkQueryableExtensions.Include(query.Where(f => f.Id > 0), navigation);
+            }
+
+            public static class Reads
+            {
+                public static EfReadOptions<FuelEntry> Options() => new() { Include = q => q.Include(f => f.Vehicle) };
+            }
+            """;
+
+        var document = CodeFixHarness.Documents(Model, source)[1];
+        var diagnostic = (await DiagnosticsAsync(document.Project)).Should().ContainSingle().Which;
+
+        (await ActionsAsync(document, diagnostic)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Diagnostic_IsInformational_AndOnlyForEfReadOptionsInclude()
     {
         const string source = """
@@ -282,7 +315,7 @@ public class ReadOptionsCodeFixTests
             document,
             Provider,
             FixAllScope.Document,
-            ReadOptionsCodeFixProvider.NeutralKey,
+            ReadOptionsCodeFixProvider.ReadOptionsEquivalence,
             ["RRMIG003", "RRMIG004"],
             new FixedDiagnostics(diagnostics),
             CancellationToken.None);

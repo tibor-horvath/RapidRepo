@@ -144,6 +144,19 @@ public class IncludesTests : BaseReadOnlyRepositoryTest
     }
 
     [Fact]
+    public void Includes_PathsAndNavigations_CannotBeChangedThroughACast()
+    {
+        var includes = Includes<Company>.Of(c => c.Employees).ThenInclude(e => e.Manager);
+
+        var setPath = () => ((IList<IncludePath>)includes.Paths)[0] = includes.Paths[0];
+        var setNavigation = () => ((IList<System.Linq.Expressions.LambdaExpression>)includes.Paths[0].Navigations)[0] =
+            includes.Paths[0].Navigations[1];
+
+        setPath.Should().Throw<NotSupportedException>();
+        setNavigation.Should().Throw<NotSupportedException>();
+    }
+
+    [Fact]
     public void ReadOptions_TrackFalse_ReturnsDetachedEntities()
     {
         SeedCompany();

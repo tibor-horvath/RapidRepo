@@ -34,12 +34,16 @@ public class Includes<TEntity>
 {
     private readonly IncludePath[] _paths;
 
-    private protected Includes(IncludePath[] paths) => _paths = paths;
+    private protected Includes(IncludePath[] paths)
+    {
+        _paths = paths;
+        Paths = Array.AsReadOnly(paths);
+    }
 
     /// <summary>
-    /// Gets the include paths, in the order they were added.
+    /// Gets the include paths, in the order they were added. Read-only: it cannot be cast back to a mutable list.
     /// </summary>
-    public IReadOnlyList<IncludePath> Paths => _paths;
+    public IReadOnlyList<IncludePath> Paths { get; }
 
     /// <summary>
     /// Starts the includes with a navigation of <typeparamref name="TEntity"/>.
@@ -165,12 +169,11 @@ public static class IncludesExtensions
 /// </remarks>
 public sealed class IncludePath
 {
-    private readonly LambdaExpression[] _navigations;
-
-    internal IncludePath(LambdaExpression[] navigations) => _navigations = navigations;
+    internal IncludePath(LambdaExpression[] navigations) => Navigations = Array.AsReadOnly(navigations);
 
     /// <summary>
-    /// Gets the navigations, from the entity outwards. There is always at least one.
+    /// Gets the navigations, from the entity outwards. There is always at least one. Read-only: it cannot be cast
+    /// back to a mutable list.
     /// </summary>
-    public IReadOnlyList<LambdaExpression> Navigations => _navigations;
+    public IReadOnlyList<LambdaExpression> Navigations { get; }
 }

@@ -30,10 +30,10 @@ namespace RapidRepo.Analyzers.CodeFixes;
 public sealed class ReadOptionsCodeFixProvider : CodeFixProvider
 {
     /// <summary>The equivalence key of the RRMIG003 rewrite.</summary>
-    public const string Key = "RRMIG003.Includes";
+    public const string IncludesEquivalence = "RRMIG003.Includes";
 
     /// <summary>The equivalence key of the RRMIG004 rewrite.</summary>
-    public const string NeutralKey = "RRMIG004.ReadOptions";
+    public const string ReadOptionsEquivalence = "RRMIG004.ReadOptions";
 
     private static readonly SyntaxAnnotation Rewritten = new("RapidRepo.ReadOptionsCodeFix.Rewritten");
 
@@ -64,8 +64,8 @@ public sealed class ReadOptionsCodeFixProvider : CodeFixProvider
             }
 
             var (title, key) = target is AssignmentExpressionSyntax
-                ? ("Use provider-neutral Includes", Key)
-                : ("Use provider-neutral ReadOptions", NeutralKey);
+                ? ("Use provider-neutral Includes", IncludesEquivalence)
+                : ("Use provider-neutral ReadOptions", ReadOptionsEquivalence);
 
             context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(fixedDocument), key), diagnostic);
         }
@@ -152,7 +152,7 @@ public sealed class ReadOptionsCodeFixProvider : CodeFixProvider
             return null;
 
         if (EfInclude.Match(assignment, model, types.EfReadOptions, cancellationToken) is not { } entity
-            || EfInclude.Chain(assignment.Right) is not { } calls)
+            || EfInclude.Chain(assignment.Right, model, cancellationToken) is not { } calls)
         {
             return null;
         }

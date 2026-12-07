@@ -287,6 +287,147 @@ public class InterfaceContractTests
     }
 
     [Fact]
+    public void InterfaceProperty_DeclaredByHand_IsNotGeneratedAgain()
+    {
+        const string source = """
+            namespace App
+            {
+                public class Vehicle : RapidRepo.Entities.BaseEntity<long> { }
+                public class Household : RapidRepo.Entities.BaseEntity<long> { }
+
+                [RapidRepo.Attributes.GenerateUnitOfWork(typeof(Vehicle), typeof(Household))]
+                public partial interface IAppUnitOfWork
+                {
+                    RapidRepo.Repositories.Interfaces.IRepository<Vehicle, long> Vehicles { get; }
+                }
+
+                [RapidRepo.Attributes.GenerateUnitOfWork]
+                public abstract partial class AppUnitOfWork : RapidRepo.UnitOfWork.UnitOfWorkBase<System.Guid>, IAppUnitOfWork
+                {
+                    protected AppUnitOfWork() : base(System.Guid.Empty) { }
+                }
+            }
+            """;
+
+        var (output, diagnostics, sources) = Generate(source, CoreOnly);
+
+        diagnostics.Should().BeEmpty();
+        Errors(output).Should().BeEmpty("neither the interface nor the class may declare Vehicles twice");
+
+        var iface = sources.Single(s => s.HintName == "App.IAppUnitOfWork.Repositories.g.cs").Source;
+        iface.Should().NotContain(" Vehicles ").And.Contain(" Households ");
+    }
+
+    [Fact]
+    public void InterfaceProperty_DeclaredByHand_WithAnotherType_EmitsRRUOW002()
+    {
+        const string source = """
+            namespace App
+            {
+                public class Vehicle : RapidRepo.Entities.BaseEntity<long> { }
+
+                [RapidRepo.Attributes.GenerateUnitOfWork(typeof(Vehicle))]
+                public partial interface IAppUnitOfWork
+                {
+                    RapidRepo.Repositories.Interfaces.IReadOnlyRepository<Vehicle, long> Vehicles { get; }
+                }
+            }
+            """;
+
+        var (output, diagnostics, _) = Generate(source, CoreOnly);
+
+        diagnostics.Should().ContainSingle(d => d.Id == "RRUOW002").Which.GetMessage().Should().Contain("'Vehicles'");
+        Errors(output).Should().BeEmpty("the generated part leaves the declared name alone");
+    }
+
+    [Fact]
+    public void InterfaceProperty_WithASetter_IsLeftToTheClass()
+    {
+        var application = BuildApplication("""
+            namespace App
+            {
+                [RapidRepo.Attributes.GenerateUnitOfWork]
+                public partial interface IReportingUnitOfWork
+                {
+                    RapidRepo.Repositories.Interfaces.IReadOnlyRepository<App.Domain.Vehicle, long> Vehicles { get; set; }
+                }
+            }
+            """);
+
+        const string infrastructure = """
+            namespace App.Infrastructure
+            {
+                [RapidRepo.Attributes.GenerateUnitOfWork(typeof(App.Domain.Household))]
+                public abstract partial class ReportingUnitOfWork : RapidRepo.UnitOfWork.UnitOfWorkBase<System.Guid>, App.IReportingUnitOfWork
+                {
+                    protected ReportingUnitOfWork() : base(System.Guid.Empty) { }
+
+                    public RapidRepo.Repositories.Interfaces.IReadOnlyRepository<App.Domain.Vehicle, long> Vehicles { get; set; } = null!;
+                }
+            }
+            """;
+
+        var (output, diagnostics, sources) = Generate(infrastructure, [.. CoreOnly, application]);
+
+        diagnostics.Should().BeEmpty();
+        Errors(output).Should().BeEmpty();
+        sources.Single(s => s.HintName == "App.Infrastructure.ReportingUnitOfWork.Repositories.g.cs").Source
+            .Should().NotContain("Vehicles", "a get-only implementation cannot implement a setter");
+    }
+
+    [Fact]
+    public void InterfaceProperty_NamedLikeAKeyword_IsEscaped()
+    {
+        var application = BuildApplication("""
+            namespace App
+            {
+                [RapidRepo.Attributes.GenerateUnitOfWork]
+                public partial interface IEventUnitOfWork
+                {
+                    RapidRepo.Repositories.Interfaces.IReadOnlyRepository<App.Domain.Vehicle, long> @event { get; }
+                }
+            }
+            """);
+
+        const string infrastructure = """
+            namespace App.Infrastructure
+            {
+                [RapidRepo.Attributes.GenerateUnitOfWork]
+                public abstract partial class EventUnitOfWork : RapidRepo.UnitOfWork.UnitOfWorkBase<System.Guid>, App.IEventUnitOfWork
+                {
+                    protected EventUnitOfWork() : base(System.Guid.Empty) { }
+                }
+            }
+            """;
+
+        var (output, diagnostics, sources) = Generate(infrastructure, [.. CoreOnly, application]);
+
+        diagnostics.Should().BeEmpty();
+        Errors(output).Should().BeEmpty();
+        sources.Should().ContainSingle().Which.Source.Should().Contain(" @event => ");
+    }
+
+    [Fact]
+    public void GenericInterface_WithVariance_KeepsItInTheGeneratedPart()
+    {
+        const string source = """
+            namespace App
+            {
+                public class Vehicle : RapidRepo.Entities.BaseEntity<long> { }
+
+                [RapidRepo.Attributes.GenerateUnitOfWork(typeof(Vehicle))]
+                public partial interface IAppUnitOfWork<out TTag>;
+            }
+            """;
+
+        var (output, diagnostics, sources) = Generate(source, CoreOnly);
+
+        diagnostics.Should().BeEmpty();
+        Errors(output).Should().BeEmpty("every part of a partial interface must repeat the variance");
+        sources.Should().ContainSingle().Which.Source.Should().Contain("partial interface IAppUnitOfWork<out TTag>");
+    }
+
+    [Fact]
     public void DbContextSource_OnAnInterface_EmitsRRUOW007()
     {
         const string source = """

@@ -67,7 +67,7 @@ Ordering, windows, tracking, `ReadOptions` and query translation stay in your sp
 - Translate `SortOrder<TEntity>.Keys` into your ordering. Each key is a direct property access; throw `NotSupportedException` for anything else you cannot translate.
 - If you override a paged read, keep its rules: `Paging.EnsureValid` first, `Paging.DefaultOrder<TEntity, TKey>()` without a sort order, and `ArgumentException` for a windowed specification.
 - Exclude soft-deleted entities unless `ReadOptions.IncludeDeleted` is set. Use only the `ReadOptions` and `ReadOptions<TEntity>` members of options meant for another provider, and only `IncludeDeleted` of `ReadOptions<TOther>` meant for another entity type.
-- Honour `ReadOptions.Track` if your provider tracks changes, and `ReadOptions<TEntity>.Includes` if it loads navigations; otherwise ignore them. Each `IncludePath` lists its navigations from the entity outwards; one whose parameter type differs from the previous navigation's return type continues from each element of that collection.
+- Honour `ReadOptions.Track` if your provider tracks changes, and `ReadOptions<TEntity>.Includes` if it loads navigations; otherwise ignore them. Each `IncludePath` lists its navigations from the entity outwards. A navigation continues from each element of a collection when the previous navigation's return type differs from its parameter type and is assignable to `IEnumerable<>` of that parameter type; otherwise it continues from the reference itself, whose type may derive from its parameter type, since `ThenInclude` accepts a base type.
 
 #### Conditions every provider must translate
 

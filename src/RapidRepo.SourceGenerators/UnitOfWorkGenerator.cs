@@ -141,9 +141,10 @@ public sealed class UnitOfWorkGenerator : IIncrementalGenerator
     {
         var files = new List<GeneratedFile>();
 
-        if (!TryDiscover(diagnostics, interfaceSymbol, compilation, out _, out var notPartialContainer, out var properties))
+        if (!TryDiscover(diagnostics, interfaceSymbol, compilation, out _, out var notPartialContainer, out var discovered))
             return files;
 
+        var properties = ExcludeDeclared(diagnostics, interfaceSymbol, discovered);
         if (properties.Count == 0) return files;
 
         if (notPartialContainer is not null)
@@ -301,9 +302,44 @@ public sealed class UnitOfWorkGenerator : IIncrementalGenerator
             return declared;
 
         var ignored = new List<DiagnosticInfo>();
-        return TryDiscover(ignored, definition, compilation, out _, out _, out var generated)
-            ? generated.Concat(declared)
+        return TryDiscover(ignored, definition, compilation, out _, out _, out var discovered)
+            ? ExcludeDeclared(ignored, definition, discovered).Concat(declared)
             : declared;
+    }
+
+    /// <summary>
+    /// The discovered properties an attributed interface gets generated: those it does not declare itself. A
+    /// declared property of the same type stays as written; a member of that name of any other kind or type is
+    /// RRUOW002. Either way the generated part leaves the name alone, so it never declares a member twice.
+    /// </summary>
+    private static IReadOnlyList<PropertyModel> ExcludeDeclared(
+        List<DiagnosticInfo> diagnostics,
+        INamedTypeSymbol iface,
+        IReadOnlyList<PropertyModel> discovered)
+    {
+        var result = new List<PropertyModel>(discovered.Count);
+
+        foreach (var property in discovered)
+        {
+            if (iface.GetMembers(property.Name).FirstOrDefault() is not { } declared)
+            {
+                result.Add(property);
+                continue;
+            }
+
+            var declaredType = (declared as IPropertySymbol)?.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            if (string.Equals(declaredType, property.TypeKey, StringComparison.Ordinal))
+                continue;
+
+            diagnostics.Add(DiagnosticInfo.Create(
+                Diagnostics.DuplicatePropertyName,
+                iface.Locations.FirstOrDefault(),
+                property.Name,
+                declaredType ?? declared.ToDisplayString(),
+                property.TypeDisplay));
+        }
+
+        return result;
     }
 
     /// <summary>Whether the class or one of its base classes declares a member named <paramref name="name"/>.</summary>
@@ -342,10 +378,13 @@ public sealed class UnitOfWorkGenerator : IIncrementalGenerator
     private static string BuildHintStem(INamedTypeSymbol type) =>
         string.Join(".", GetContainingTypes(type).Append(type).Select(t => t.MetadataName));
 
-    /// <summary>A type's name with its type parameters, for example <c>AppUnitOfWork&lt;TUserKey&gt;</c>.</summary>
+    /// <summary>
+    /// A type's name with its type parameters, for example <c>AppUnitOfWork&lt;TUserKey&gt;</c>, and their variance,
+    /// which every part of a partial interface must repeat: <c>IAppUnitOfWork&lt;out TUserKey&gt;</c>.
+    /// </summary>
     private static readonly SymbolDisplayFormat TypeNameFormat = new(
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameOnly,
-        genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters);
+        genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters | SymbolDisplayGenericsOptions.IncludeVariance);
 
     /// <summary>
     /// The declaration lines of a generated part, from the outermost containing type down to

@@ -74,6 +74,8 @@ internal static class EfInclude
 {
     private const string PropertyName = "Include";
 
+    private const string EfQueryableExtensionsMetadataName = "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions";
+
     /// <summary>
     /// The entity type when <paramref name="assignment"/> sets <c>EfReadOptions&lt;TEntity&gt;.Include</c> in an
     /// object initializer; otherwise <see langword="null"/>.
@@ -99,9 +101,14 @@ internal static class EfInclude
     /// <summary>
     /// The calls of <paramref name="value"/>, innermost first, when it is a lambda <c>q =&gt; q.Include(…)</c>
     /// followed by any <c>Include</c> and <c>ThenInclude</c> calls, each with one argument and no explicit type
-    /// arguments; otherwise <see langword="null"/>.
+    /// arguments, and each EF Core's own expression overload; otherwise <see langword="null"/>. A call of the same
+    /// name that binds elsewhere, such as a consumer's extension or EF Core's string-path <c>Include</c>, may do
+    /// something <c>Includes</c> does not, so it is not rewritten.
     /// </summary>
-    public static IReadOnlyList<InvocationExpressionSyntax>? Chain(ExpressionSyntax value)
+    public static IReadOnlyList<InvocationExpressionSyntax>? Chain(
+        ExpressionSyntax value,
+        SemanticModel model,
+        CancellationToken cancellationToken)
     {
         var (parameter, body) = value switch
         {
@@ -132,11 +139,21 @@ internal static class EfInclude
         if (calls.Count == 0
             || current is not IdentifierNameSyntax root
             || root.Identifier.ValueText != parameter
-            || ((MemberAccessExpressionSyntax)calls[0].Expression).Name.Identifier.ValueText != "Include")
+            || ((MemberAccessExpressionSyntax)calls[0].Expression).Name.Identifier.ValueText != "Include"
+            || !calls.All(call => IsEfNavigationCall(call, model, cancellationToken)))
         {
             return null;
         }
 
         return calls;
     }
+
+    /// <summary>
+    /// Whether <paramref name="call"/> binds to an <c>Include</c> or <c>ThenInclude</c> of EF Core's
+    /// <c>EntityFrameworkQueryableExtensions</c> that takes a navigation expression.
+    /// </summary>
+    private static bool IsEfNavigationCall(InvocationExpressionSyntax call, SemanticModel model, CancellationToken cancellationToken) =>
+        model.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method
+        && method.ContainingType?.ToDisplayString() == EfQueryableExtensionsMetadataName
+        && method.Parameters.LastOrDefault()?.Type is INamedTypeSymbol { Name: "Expression", IsGenericType: true };
 }

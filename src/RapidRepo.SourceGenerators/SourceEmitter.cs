@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace RapidRepo.SourceGenerators;
 
@@ -34,9 +35,9 @@ internal static class SourceEmitter
         explicitImplementations ??= [];
 
         var members = properties
-            .Select(p => (Property: p, Line: $"public {p.TypeDisplay} {p.Name} => {p.Implementation};"))
+            .Select(p => (Property: p, Line: $"public {p.TypeDisplay} {Identifier(p.Name)} => {p.Implementation};"))
             .Concat(explicitImplementations.Select(e =>
-                (e.Property, $"{e.Property.TypeDisplay} {e.Interface}.{e.Property.Name} => {e.Property.Implementation};")))
+                (e.Property, $"{e.Property.TypeDisplay} {e.Interface}.{Identifier(e.Property.Name)} => {e.Property.Implementation};")))
             .ToList();
 
         return EmitType(namespaceName, typeDeclarations, members);
@@ -58,7 +59,14 @@ internal static class SourceEmitter
         EmitType(namespaceName, typeDeclarations, InterfaceMembers(properties));
 
     private static List<(PropertyModel Property, string Line)> InterfaceMembers(IReadOnlyList<PropertyModel> properties) =>
-        properties.Select(p => (p, $"{p.TypeDisplay} {p.Name} {{ get; }}")).ToList();
+        properties.Select(p => (p, $"{p.TypeDisplay} {Identifier(p.Name)} {{ get; }}")).ToList();
+
+    /// <summary>
+    /// A property name as C# code: a keyword, such as a property an interface declares as <c>@event</c>, is escaped.
+    /// Names stay unescaped everywhere else, as symbols report them.
+    /// </summary>
+    private static string Identifier(string name) =>
+        SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None ? name : "@" + name;
 
     /// <summary>
     /// Emits a generated file: the header, the usings the members need, the namespace, then the type declarations

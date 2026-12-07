@@ -17,13 +17,14 @@ internal sealed class RepositoryContract
 
     /// <summary>
     /// The repository properties <paramref name="iface"/> declares itself (not those it inherits), as the class
-    /// implements them. A property of any other type is left to the class.
+    /// implements them. A property of any other type, or with a setter, is left to the class: the generated
+    /// implementation is get-only.
     /// </summary>
     internal IEnumerable<PropertyModel> DeclaredProperties(INamedTypeSymbol iface)
     {
         foreach (var member in iface.GetMembers())
         {
-            if (member is not IPropertySymbol { IsStatic: false, IsAbstract: true, IsIndexer: false, GetMethod: not null } property)
+            if (member is not IPropertySymbol { IsStatic: false, IsAbstract: true, IsIndexer: false, GetMethod: not null, SetMethod: null } property)
                 continue;
 
             if (FromProperty(property) is { } model)
