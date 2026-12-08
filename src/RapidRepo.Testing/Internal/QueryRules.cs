@@ -27,6 +27,22 @@ internal sealed class QueryRules(InMemoryStoreOptions options)
     }
 
     /// <summary>Checks a projection or an aggregate's selector.</summary>
+    /// <summary>
+    /// Checks a bulk write as a read: its condition as a read's criteria, and each computed value as a selector.
+    /// </summary>
+    public void CheckBulkWrite<TEntity>(UnitOfWork.BulkWritePlan<TEntity> plan)
+        where TEntity : class
+    {
+        if (options.StrictConditions)
+            PortableExpressions.EnsureCondition(plan.Condition, options.AllowedMethods);
+
+        if (plan is UnitOfWork.BulkUpdatePlan<TEntity> update)
+        {
+            foreach (var assignment in update.Assignments)
+                CheckSelector(assignment.ValueExpression);
+        }
+    }
+
     public void CheckSelector(LambdaExpression selector)
     {
         if (!options.StrictSelectors)

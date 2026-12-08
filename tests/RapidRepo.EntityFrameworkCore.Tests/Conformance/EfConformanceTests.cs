@@ -19,6 +19,7 @@ public sealed class InMemoryWriteRoutingConformanceTests : WriteRoutingConforman
 
 // No InMemory ConcurrencyAtomicityConformanceTests: EF Core InMemory has no transactions, so rows written before the
 // conflict stay written. SQLite covers atomicity. No InMemory TransactionConformanceTests either, for the same reason.
+// No InMemory BulkWriteConformanceTests: EF Core InMemory can't run ExecuteUpdate or ExecuteDelete.
 
 public sealed class SqliteCrudConformanceTests : CrudConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteStagedChangesConformanceTests : StagedChangesConformanceTests<EfSqliteConformanceStore>;
@@ -34,8 +35,10 @@ public sealed class SqliteConcurrencyConformanceTests : ConcurrencyConformanceTe
 public sealed class SqliteConcurrencyAtomicityConformanceTests : ConcurrencyAtomicityConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteTransactionConformanceTests : TransactionConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteWriteRoutingConformanceTests : WriteRoutingConformanceTests<EfSqliteConformanceStore>;
+public sealed class SqliteBulkWriteConformanceTests : BulkWriteConformanceTests<EfSqliteConformanceStore>;
 
 // Multi-tenancy, opt-in through ITenantConformanceStore.
 
 public sealed class InMemoryTenantConformanceTests : TenantConformanceTests<EfInMemoryTenantConformanceStore>;
 public sealed class SqliteTenantConformanceTests : TenantConformanceTests<EfSqliteTenantConformanceStore>;
+public sealed class SqliteTenantBulkWriteConformanceTests : TenantBulkWriteConformanceTests<EfSqliteTenantConformanceStore>;

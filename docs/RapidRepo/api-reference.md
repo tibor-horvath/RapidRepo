@@ -247,5 +247,11 @@ Specification projections, and `GetById` and `GetByIds` projections, may return 
 | `Commit(userId?)` | Synchronous version of `CommitAsync` |
 | `ExecuteInTransactionAsync(operation, isolationLevel?, cancellationToken)` | Runs `operation` in a transaction: commits it when `operation` completes, rolls it back when it throws. An overload returns `operation`'s result. Joins a transaction that is already open |
 | `BeginTransactionAsync(isolationLevel?, cancellationToken)` | Opens a transaction by hand and returns an `IUnitOfWorkTransaction` (`CommitAsync`, `RollbackAsync`; disposing without commit rolls back). Never retried |
+| `ExecuteUpdateAsync<TEntity>(condition, setters, userId?, cancellationToken)` | Sets properties on every matching row in one statement, stamping `ModifiedAt` / `ModifiedBy` and incrementing `Version`. Skips soft-deleted rows. Returns the row count |
+| `ExecuteDeleteAsync<TEntity>(condition, userId?, cancellationToken)` | Deletes every matching row in one statement: soft-deletes an `IDeletableEntity`, removes any other. Returns the row count |
+| `ExecuteHardDeleteAsync<TEntity>(condition, includeDeleted?, cancellationToken)` | Removes every matching row permanently; soft-deleted ones only with `includeDeleted`. Returns the row count |
+| `ExecuteRestoreAsync<TEntity>(condition, userId?, cancellationToken)` | Restores every matching soft-deleted row. Returns the row count |
 
 Without a `userId`, the audit user comes from the `ICurrentUserProvider<TUserKey>`, if any, and otherwise is the default user key. See [Auditing](auditing.md) for the audit rules and [the current user](auditing.md#the-current-user), [Optimistic Concurrency](concurrency.md) for conflicts, [Multi-Tenancy](multi-tenancy.md) for the tenant rules, and [Transactions](transactions.md) for grouping commits. A unit of work whose persistence provider doesn't support transactions throws `NotSupportedException` from the transaction members.
+
+The `Execute*` bulk operations run at once, not at commit, and apply the same soft-delete, audit, version and tenant rules; each has a synchronous version. See [Bulk Operations](bulk-operations.md). A unit of work whose provider doesn't support them throws `NotSupportedException`.

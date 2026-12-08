@@ -2,9 +2,11 @@ using RapidRepo.Auditing;
 using RapidRepo.Concurrency;
 using RapidRepo.Entities;
 using RapidRepo.Entities.Interfaces;
+using RapidRepo.Repositories;
 using RapidRepo.Repositories.Interfaces;
 using RapidRepo.Tenancy;
 using System.Data;
+using System.Linq.Expressions;
 
 namespace RapidRepo.UnitOfWork;
 
@@ -24,6 +26,7 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
 {
     private readonly IServiceProvider? _serviceProvider;
     private readonly AuditUserResolver<TUserKey> _auditUser;
+    private readonly BulkWritePlanner<TUserKey> _bulkWrites;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UnitOfWorkBase{TUserKey}"/> class.
@@ -63,6 +66,7 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
         _serviceProvider = serviceProvider;
         Auditor = new AuditStamper<TUserKey>(defaultUserKey, timeProvider);
         _auditUser = new AuditUserResolver<TUserKey>(serviceProvider, currentUserProvider);
+        _bulkWrites = new BulkWritePlanner<TUserKey>(Auditor, CreateTenantGuard);
 
         // Strict mode is checked where a user field is stamped, so a commit that stamps none never needs a user.
         // Through the virtual RequireCurrentUser, so a derived unit of work's override applies.
@@ -125,6 +129,157 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
         IsolationLevel? isolationLevel = null,
         CancellationToken cancellationToken = default) =>
         BeginTransactionCoreAsync(isolationLevel, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<int> ExecuteUpdateAsync<TEntity>(
+        Expression<Func<TEntity, bool>> condition,
+        Action<UpdateSetters<TEntity>> setters,
+        TUserKey? userId = null,
+        CancellationToken cancellationToken = default)
+        where TEntity : class =>
+        ExecuteBulkUpdateCoreAsync(PlanUpdate(condition, setters, userId), cancellationToken);
+
+    /// <inheritdoc />
+    public int ExecuteUpdate<TEntity>(
+        Expression<Func<TEntity, bool>> condition,
+        Action<UpdateSetters<TEntity>> setters,
+        TUserKey? userId = null)
+        where TEntity : class =>
+        ExecuteBulkUpdateCore(PlanUpdate(condition, setters, userId));
+
+    /// <inheritdoc />
+    public Task<int> ExecuteDeleteAsync<TEntity>(
+        Expression<Func<TEntity, bool>> condition,
+        TUserKey? userId = null,
+        CancellationToken cancellationToken = default)
+        where TEntity : class =>
+        ExecuteBulkWriteAsync(PlanDelete(condition, userId), cancellationToken);
+
+    /// <inheritdoc />
+    public int ExecuteDelete<TEntity>(Expression<Func<TEntity, bool>> condition, TUserKey? userId = null)
+        where TEntity : class =>
+        ExecuteBulkWrite(PlanDelete(condition, userId));
+
+    /// <inheritdoc />
+    public Task<int> ExecuteHardDeleteAsync<TEntity>(
+        Expression<Func<TEntity, bool>> condition,
+        bool includeDeleted = false,
+        CancellationToken cancellationToken = default)
+        where TEntity : class =>
+        ExecuteBulkDeleteCoreAsync(PlanHardDelete(condition, includeDeleted), cancellationToken);
+
+    /// <inheritdoc />
+    public int ExecuteHardDelete<TEntity>(Expression<Func<TEntity, bool>> condition, bool includeDeleted = false)
+        where TEntity : class =>
+        ExecuteBulkDeleteCore(PlanHardDelete(condition, includeDeleted));
+
+    /// <inheritdoc />
+    public Task<int> ExecuteRestoreAsync<TEntity>(
+        Expression<Func<TEntity, bool>> condition,
+        TUserKey? userId = null,
+        CancellationToken cancellationToken = default)
+        where TEntity : class =>
+        ExecuteBulkUpdateCoreAsync(PlanRestore(condition, userId), cancellationToken);
+
+    /// <inheritdoc />
+    public int ExecuteRestore<TEntity>(Expression<Func<TEntity, bool>> condition, TUserKey? userId = null)
+        where TEntity : class =>
+        ExecuteBulkUpdateCore(PlanRestore(condition, userId));
+
+    /// <summary>
+    /// Runs a set-based update in one statement and returns the number of rows it changed. <paramref name="plan"/>
+    /// already holds every rule (see <see cref="BulkWritePlan{TEntity}"/>); the provider only translates it, joining
+    /// its open transaction, if any.
+    /// </summary>
+    /// <typeparam name="TEntity">The type of the entity.</typeparam>
+    /// <param name="plan">The update.</param>
+    /// <returns>The number of rows updated.</returns>
+    /// <exception cref="NotSupportedException">Always, unless overridden.</exception>
+    protected virtual int ExecuteBulkUpdateCore<TEntity>(BulkUpdatePlan<TEntity> plan)
+        where TEntity : class =>
+        throw BulkWriteErrors.NotSupported(GetType());
+
+    /// <summary>
+    /// Asynchronously runs a set-based update (see <see cref="ExecuteBulkUpdateCore{TEntity}"/>). By default it runs
+    /// <see cref="ExecuteBulkUpdateCore{TEntity}"/>.
+    /// </summary>
+    /// <typeparam name="TEntity">The type of the entity.</typeparam>
+    /// <param name="plan">The update.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The number of rows updated.</returns>
+    protected virtual Task<int> ExecuteBulkUpdateCoreAsync<TEntity>(BulkUpdatePlan<TEntity> plan, CancellationToken cancellationToken)
+        where TEntity : class =>
+        Task.FromResult(ExecuteBulkUpdateCore(plan));
+
+    /// <summary>
+    /// Runs a set-based physical delete in one statement and returns the number of rows it removed.
+    /// <paramref name="plan"/> already holds every rule (see <see cref="BulkWritePlan{TEntity}"/>); the provider only
+    /// translates it, joining its open transaction, if any.
+    /// </summary>
+    /// <typeparam name="TEntity">The type of the entity.</typeparam>
+    /// <param name="plan">The delete.</param>
+    /// <returns>The number of rows removed.</returns>
+    /// <exception cref="NotSupportedException">Always, unless overridden.</exception>
+    protected virtual int ExecuteBulkDeleteCore<TEntity>(BulkDeletePlan<TEntity> plan)
+        where TEntity : class =>
+        throw BulkWriteErrors.NotSupported(GetType());
+
+    /// <summary>
+    /// Asynchronously runs a set-based physical delete (see <see cref="ExecuteBulkDeleteCore{TEntity}"/>). By default
+    /// it runs <see cref="ExecuteBulkDeleteCore{TEntity}"/>.
+    /// </summary>
+    /// <typeparam name="TEntity">The type of the entity.</typeparam>
+    /// <param name="plan">The delete.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>The number of rows removed.</returns>
+    protected virtual Task<int> ExecuteBulkDeleteCoreAsync<TEntity>(BulkDeletePlan<TEntity> plan, CancellationToken cancellationToken)
+        where TEntity : class =>
+        Task.FromResult(ExecuteBulkDeleteCore(plan));
+
+    private BulkUpdatePlan<TEntity> PlanUpdate<TEntity>(
+        Expression<Func<TEntity, bool>> condition,
+        Action<UpdateSetters<TEntity>> setters,
+        TUserKey? userId)
+        where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        ArgumentNullException.ThrowIfNull(setters);
+
+        var built = new UpdateSetters<TEntity>();
+        setters(built);
+        return _bulkWrites.Update(condition, built, _auditUser.Resolve(userId));
+    }
+
+    private BulkWritePlan<TEntity> PlanDelete<TEntity>(Expression<Func<TEntity, bool>> condition, TUserKey? userId)
+        where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return _bulkWrites.Delete(condition, _auditUser.Resolve(userId));
+    }
+
+    private BulkDeletePlan<TEntity> PlanHardDelete<TEntity>(Expression<Func<TEntity, bool>> condition, bool includeDeleted)
+        where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return _bulkWrites.HardDelete(condition, includeDeleted);
+    }
+
+    private BulkUpdatePlan<TEntity> PlanRestore<TEntity>(Expression<Func<TEntity, bool>> condition, TUserKey? userId)
+        where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return _bulkWrites.Restore(condition, _auditUser.Resolve(userId));
+    }
+
+    private int ExecuteBulkWrite<TEntity>(BulkWritePlan<TEntity> plan)
+        where TEntity : class =>
+        plan is BulkUpdatePlan<TEntity> update ? ExecuteBulkUpdateCore(update) : ExecuteBulkDeleteCore((BulkDeletePlan<TEntity>)plan);
+
+    private Task<int> ExecuteBulkWriteAsync<TEntity>(BulkWritePlan<TEntity> plan, CancellationToken cancellationToken)
+        where TEntity : class =>
+        plan is BulkUpdatePlan<TEntity> update
+            ? ExecuteBulkUpdateCoreAsync(update, cancellationToken)
+            : ExecuteBulkDeleteCoreAsync((BulkDeletePlan<TEntity>)plan, cancellationToken);
 
     /// <summary>
     /// Creates the guard that applies the tenant rules to one commit. A provider calls it at most once per commit,

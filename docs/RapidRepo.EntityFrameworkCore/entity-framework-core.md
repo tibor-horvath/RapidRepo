@@ -122,6 +122,17 @@ At commit, `EfUnitOfWork` reads each change from the change tracker, stamps the 
 
 A commit that fails mid-commit can be retried after the database already committed; see [Transactions in detail](#transactions-in-detail).
 
+### Bulk operations
+
+`EfUnitOfWork` runs the [bulk operations](../RapidRepo/bulk-operations.md) with EF Core's `ExecuteUpdate` and `ExecuteDelete`, after RapidRepo has added its rules:
+
+- The query keeps every query filter, including the tenant filter. `ExecuteHardDeleteAsync(..., includeDeleted: true)` and `ExecuteRestoreAsync` lift only the soft-delete filter, as `IncludeDeleted` reads do.
+- The statement runs on the context's open transaction, if any.
+- The change tracker is not touched: tracked entities keep their old values.
+- `SaveChanges` interceptors don't run, and EF Core InMemory can't run these statements.
+
+Prefer them to calling `ExecuteUpdate` / `ExecuteDelete` on the `DbContext` yourself, which skips soft delete, auditing, versioning and the tenant guards.
+
 ---
 
 ## Read options

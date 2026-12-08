@@ -20,3 +20,5 @@ public sealed class ConcurrencyAtomicityConformanceTests : ConcurrencyAtomicityC
 public sealed class TransactionConformanceTests : TransactionConformanceTests<InMemoryConformanceStore>;
 public sealed class WriteRoutingConformanceTests : WriteRoutingConformanceTests<InMemoryConformanceStore>;
 public sealed class TenantConformanceTests : TenantConformanceTests<InMemoryConformanceStore>;
+public sealed class BulkWriteConformanceTests : BulkWriteConformanceTests<InMemoryConformanceStore>;
+public sealed class TenantBulkWriteConformanceTests : TenantBulkWriteConformanceTests<InMemoryConformanceStore>;

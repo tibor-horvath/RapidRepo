@@ -72,7 +72,9 @@ public sealed class AuditStamper<TUserKey>(TUserKey defaultUserKey, TimeProvider
     {
         ArgumentNullException.ThrowIfNull(entity);
 
-        if (kind == EntityChangeKind.Added)
+        var columns = AuditRules.For(kind);
+
+        if (columns.HasFlag(AuditColumns.Created))
         {
             if (entity is IAuditableEntity auditable)
                 auditable.CreatedAt = utcNow;
@@ -83,29 +85,27 @@ public sealed class AuditStamper<TUserKey>(TUserKey defaultUserKey, TimeProvider
             // Added and soft-deleted before the commit: inserted as deleted, so it is stamped as deleted too.
             if (entity is IDeletableEntity { DeletedAt: not null })
                 StampDeletion(entity, userId, utcNow);
-
-            return;
         }
 
-        if (entity is IAuditableEntity modified)
-            modified.ModifiedAt = utcNow;
-
-        if (entity is IAuditableEntity<TUserKey> modifiedByUser)
-            modifiedByUser.ModifiedBy = ResolveUser(userId);
-
-        switch (kind)
+        if (columns.HasFlag(AuditColumns.Modified))
         {
-            case EntityChangeKind.SoftDeleted:
-                StampDeletion(entity, userId, utcNow);
-                break;
+            if (entity is IAuditableEntity modified)
+                modified.ModifiedAt = utcNow;
 
-            case EntityChangeKind.Restored:
-                if (entity is IDeletableEntity restored)
-                    restored.DeletedAt = null;
+            if (entity is IAuditableEntity<TUserKey> modifiedByUser)
+                modifiedByUser.ModifiedBy = ResolveUser(userId);
+        }
 
-                if (entity is IDeletableEntity<TUserKey> restoredByUser)
-                    restoredByUser.DeletedBy = null;
-                break;
+        if (columns.HasFlag(AuditColumns.Deleted))
+            StampDeletion(entity, userId, utcNow);
+
+        if (columns.HasFlag(AuditColumns.ClearDeleted))
+        {
+            if (entity is IDeletableEntity restored)
+                restored.DeletedAt = null;
+
+            if (entity is IDeletableEntity<TUserKey> restoredByUser)
+                restoredByUser.DeletedBy = null;
         }
     }
 
@@ -122,7 +122,7 @@ public sealed class AuditStamper<TUserKey>(TUserKey defaultUserKey, TimeProvider
     /// The user for a user field: <paramref name="userId"/>, else <see cref="DefaultUserKey"/> unless
     /// <see cref="OnMissingUser"/> says the commit must have one. Asked only when a user field is stamped.
     /// </summary>
-    private TUserKey ResolveUser(TUserKey? userId)
+    internal TUserKey ResolveUser(TUserKey? userId)
     {
         if (userId is { } user)
             return user;

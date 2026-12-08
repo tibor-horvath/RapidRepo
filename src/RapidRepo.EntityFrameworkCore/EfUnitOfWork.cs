@@ -120,6 +120,40 @@ public abstract class EfUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>
     protected override Exception? TranslateCommitFailure(Exception exception) => EfConcurrency.Translate(exception);
 
     /// <summary>
+    /// Runs the update with EF Core's <c>ExecuteUpdate</c>, on the context's open transaction, if any. The soft-delete
+    /// filter is lifted only when the plan reaches deleted rows; the tenant filter always stays.
+    /// </summary>
+    protected override int ExecuteBulkUpdateCore<TEntity>(BulkUpdatePlan<TEntity> plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return EfBulkWrites.Rows(DbContext, plan).ExecuteUpdate(EfBulkWrites.Setters(plan));
+    }
+
+    /// <inheritdoc cref="ExecuteBulkUpdateCore{TEntity}"/>
+    protected override Task<int> ExecuteBulkUpdateCoreAsync<TEntity>(BulkUpdatePlan<TEntity> plan, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return EfBulkWrites.Rows(DbContext, plan).ExecuteUpdateAsync(EfBulkWrites.Setters(plan), cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs the delete with EF Core's <c>ExecuteDelete</c>, on the context's open transaction, if any. The soft-delete
+    /// filter is lifted only when the plan reaches deleted rows; the tenant filter always stays.
+    /// </summary>
+    protected override int ExecuteBulkDeleteCore<TEntity>(BulkDeletePlan<TEntity> plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return EfBulkWrites.Rows(DbContext, plan).ExecuteDelete();
+    }
+
+    /// <inheritdoc cref="ExecuteBulkDeleteCore{TEntity}"/>
+    protected override Task<int> ExecuteBulkDeleteCoreAsync<TEntity>(BulkDeletePlan<TEntity> plan, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return EfBulkWrites.Rows(DbContext, plan).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Joins an open transaction, and otherwise opens one. With an execution strategy that retries on failure, such
     /// as <c>EnableRetryOnFailure</c>, a transaction opened by <c>BeginTransactionAsync</c> could not be retried, so it
     /// is refused in favour of <c>ExecuteInTransactionAsync</c>, which opens its transaction through the strategy.

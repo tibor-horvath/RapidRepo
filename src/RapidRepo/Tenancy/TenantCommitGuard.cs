@@ -59,7 +59,13 @@ public sealed class TenantCommitGuard
     /// <param name="entityType">A tenant entity type.</param>
     /// <returns>The current tenant, boxed.</returns>
     /// <exception cref="TenantViolationException">There is no current tenant.</exception>
-    public object RequireCurrentTenant(Type entityType)
+    public object RequireCurrentTenant(Type entityType) => RequireCurrentTenant(entityType, "commit");
+
+    /// <summary>
+    /// Gets the current tenant for <paramref name="entityType"/>, or throws when there is none, naming
+    /// <paramref name="operation"/> in the message.
+    /// </summary>
+    internal object RequireCurrentTenant(Type entityType, string operation)
     {
         ArgumentNullException.ThrowIfNull(entityType);
 
@@ -72,7 +78,7 @@ public sealed class TenantCommitGuard
             _tenants[keyType] = tenant;
         }
 
-        return tenant ?? throw TenantViolationException.MissingTenant(entityType, "commit");
+        return tenant ?? throw TenantViolationException.MissingTenant(entityType, operation);
     }
 
     /// <summary>

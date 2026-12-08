@@ -73,6 +73,7 @@ public class CatalogService(IProductRepository products, IUnitOfWork<Guid> unitO
 - [Auditing](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo/auditing.md)
 - [Optimistic concurrency](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo/concurrency.md)
 - [Transactions](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo/transactions.md)
+- [Bulk operations](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo/bulk-operations.md)
 - [Multi-tenancy](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo/multi-tenancy.md)
 - [API reference](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo/api-reference.md)
 - [Writing a provider](https://github.com/tibor-horvath/RapidRepo/blob/master/docs/RapidRepo/providers.md)

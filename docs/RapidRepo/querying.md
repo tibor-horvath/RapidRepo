@@ -251,6 +251,14 @@ await unitOfWork.CommitAsync();
 
 Call `UpdateRange` (or `Update`) even for entities loaded through the same unit of work: only change-tracking providers notice changes without it. See [Repositories — How writes behave](repositories.md#how-writes-behave).
 
+To change many rows without loading them, update or delete them in one statement through the unit of work:
+
+```csharp
+await unitOfWork.ExecuteUpdateAsync<Product>(p => p.CategoryId == categoryId, s => s.SetFrom(p => p.Price, p => p.Price * 1.1m));
+```
+
+This keeps the soft-delete, audit, version and tenant rules, but runs at once and doesn't refresh entities already loaded. See [Bulk Operations](bulk-operations.md).
+
 ---
 
 ## Edge cases and details
