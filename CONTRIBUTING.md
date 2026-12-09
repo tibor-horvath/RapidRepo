@@ -17,6 +17,15 @@ dotnet build RapidRepo.sln
 dotnet test RapidRepo.sln
 ```
 
+The EF Core tests run the conformance suite on EF Core InMemory and SQLite. It also runs on SQL Server and PostgreSQL, in Docker containers that [Testcontainers](https://dotnet.testcontainers.org/) starts, but only when you opt in. Without that, those tests are skipped. To run them, start Docker and set `RAPIDREPO_DATABASE_TESTS` to `all`, or to `sqlserver` or `postgresql`:
+
+```powershell
+$env:RAPIDREPO_DATABASE_TESTS = "all"
+dotnet test tests/RapidRepo.EntityFrameworkCore.Tests --filter "Category=Database"
+```
+
+The first run pulls the images. CI runs these tests in the Database Tests workflow, on pull requests that touch the core, the EF Core provider or the conformance suite, and nightly on `master`. The Build workflow leaves them out.
+
 ## Repository layout
 
 The shipped packages are under `src/`, and the tests under `tests/`. `RapidRepo.sln` and `Directory.Build.props` stay at the root.

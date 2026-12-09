@@ -1,0 +1,68 @@
+name: Database Tests
+
+# The provider-neutral conformance suite on real SQL Server and PostgreSQL, in Docker containers started by
+# Testcontainers (tests/RapidRepo.EntityFrameworkCore.Tests/Conformance/Databases). The main Build workflow leaves
+# these tests out (Category!=Database) so it stays fast; this workflow runs them on the changes that can affect them,
+# and nightly on master to catch new database images and EF Core patch releases.
+
+on:
+  pull_request:
+    branches:
+      - master
+      - beta
+      - pre-release
+      - "release-[0-9]+.x"
+    paths:
+      - "src/RapidRepo/**"
+      - "src/RapidRepo.EntityFrameworkCore/**"
+      - "tests/RapidRepo.EntityFrameworkCore.Tests/**"
+      - "tests/RapidRepo.Testing.Conformance/**"
+      - "Directory.Build.props"
+      - "global.json"
+      - ".github/workflows/database-tests.yml"
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlserver, postgresql]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Test
+        env:
+          # Opts in to one server; the other server's tests are skipped.
+          RAPIDREPO_DATABASE_TESTS: ${{ matrix.database }}
+        run: >-
+          dotnet test tests/RapidRepo.EntityFrameworkCore.Tests
+          --configuration Release
+          --filter "Category=Database"
+          --logger "trx;LogFileName=${{ matrix.database }}.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: database-tests-${{ matrix.database }}
+          path: TestResults/*.trx
+          if-no-files-found: ignore

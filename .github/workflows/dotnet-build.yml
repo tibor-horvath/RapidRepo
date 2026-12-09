@@ -41,6 +41,8 @@ jobs:
     with:
       dotnet-version: "11.0.x"
       runsettings: "coverlet.runsettings"
+      # The SQL Server and PostgreSQL conformance tests need Docker; database-tests.yml runs them.
+      test-filter: "Category!=Database"
     secrets: inherit
     permissions:
       checks: write
