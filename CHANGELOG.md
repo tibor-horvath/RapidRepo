@@ -1,5 +1,14 @@
 # Changelog
 
+## [10.1.0](https://github.com/tibor-horvath/RapidRepo/compare/10.0.0...10.1.0) (2026-12-09)
+
+
+### Features
+
+* add bulk ExecuteUpdate/Delete/HardDelete/Restore that keep soft delete, auditing, versioning and tenancy ([#169](https://github.com/tibor-horvath/RapidRepo/issues/169)) ([cebc94b](https://github.com/tibor-horvath/RapidRepo/commit/cebc94b114c8903eb5aa37ca1b93050416b25f6b))
+* allow the generated unit-of-work interface outside the DbContext's assembly ([#208](https://github.com/tibor-horvath/RapidRepo/issues/208)) ([#209](https://github.com/tibor-horvath/RapidRepo/issues/209)) ([15ea0da](https://github.com/tibor-horvath/RapidRepo/commit/15ea0da1bc511fd2b102af5c801ee168c5865cf0))
+* **testing:** add RapidRepo.Testing, an in-memory provider for unit tests ([#178](https://github.com/tibor-horvath/RapidRepo/issues/178)) ([#211](https://github.com/tibor-horvath/RapidRepo/issues/211)) ([e74bb23](https://github.com/tibor-horvath/RapidRepo/commit/e74bb23a3cf1df40578f8498c819d99f59fe4a41))
+
 ## [10.0.0](https://github.com/tibor-horvath/RapidRepo/compare/9.6.0...10.0.0) (2026-11-30)
 
 
