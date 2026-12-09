@@ -24,6 +24,11 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.*" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.*" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.*" />
+    <!-- SQL Server and PostgreSQL in Docker, for the opt-in database tests (Conformance/Databases). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.*" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.*" />
+    <PackageReference Include="Testcontainers.MsSql" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.*" />
     <PackageReference Include="Moq" Version="4.21.0" />
