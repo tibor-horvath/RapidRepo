@@ -41,7 +41,7 @@
     <!-- Package validation baseline: the latest release. Pack fails on any breaking change against it, so API added
          in a minor release is protected too. After each stable release, publish-nuget.yml opens an auto-merged PR
          that moves it to the published version. Opted into per library project. -->
-    <RapidRepoPackageValidationBaselineVersion>10.0.0</RapidRepoPackageValidationBaselineVersion>
+    <RapidRepoPackageValidationBaselineVersion>10.1.0</RapidRepoPackageValidationBaselineVersion>
   </PropertyGroup>
 
   <!-- A new major has no released baseline in its own line, and its breaking changes are intended: packing it against
