@@ -29,6 +29,14 @@ public abstract class PropertyAssignment<TEntity>
     /// <summary>Gets the value as a lambda over the row being updated, such as <c>e =&gt; e.Version + 1</c>.</summary>
     public abstract LambdaExpression ValueExpression { get; }
 
+    /// <summary>
+    /// Gets the value when it is the same for every row, as for <c>Set(property, value)</c> and the audit columns, so
+    /// a provider can check it before writing, for example a foreign key against the current tenant.
+    /// </summary>
+    /// <param name="value">The value, or <see langword="null"/> when it is computed from each row.</param>
+    /// <returns><see langword="true"/> when the value is the same for every row.</returns>
+    public bool TryGetValue(out object? value) => Repositories.CapturedValue.TryRead(ValueExpression.Body, out value);
+
     /// <summary>Passes the property and value lambdas, typed, to <paramref name="visitor"/>.</summary>
     /// <param name="visitor">The visitor, usually a provider's translator.</param>
     public abstract void Accept(IPropertyAssignmentVisitor<TEntity> visitor);

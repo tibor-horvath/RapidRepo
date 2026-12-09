@@ -84,5 +84,36 @@ internal sealed class TenantRules(InMemorySession session)
         }
     }
 
+    /// <summary>
+    /// Refuses a bulk update that would make rows refer to another tenant's row, as a commit does. A reference whose
+    /// new value is computed from each row can't be checked first, so it is refused too. Nothing is checked in a host
+    /// scope.
+    /// </summary>
+    public void CheckBulkReferences<TEntity>(BulkUpdatePlan<TEntity> plan, Func<TenantCommitGuard> createGuard)
+        where TEntity : class
+    {
+        TenantCommitGuard? guard = null;
+
+        foreach (var foreignKey in session.Store.Options.ForeignKeysOf(typeof(TEntity)))
+        {
+            if (!TenantTraits.IsTenantEntity(foreignKey.PrincipalType)
+                || plan.Assignments.FirstOrDefault(a => a.Property.Name == foreignKey.PropertyName) is not { } assignment)
+            {
+                continue;
+            }
+
+            guard ??= createGuard();
+            if (guard.IsHostScope)
+                return;
+
+            if (!assignment.TryGetValue(out var principalKey))
+                guard.RejectUnverifiableBulkReference(typeof(TEntity), foreignKey.PrincipalType, [foreignKey.PropertyName]);
+
+            // A missing row can't belong to another tenant.
+            if (principalKey is not null && Stored(new RowKey(foreignKey.PrincipalType, principalKey)) is { } principal)
+                guard.VerifyBulkReference(typeof(TEntity), foreignKey.PrincipalType, [foreignKey.PropertyName], TenantTraits.GetTenantId(principal));
+        }
+    }
+
     private object? Stored(RowKey? key) => key is { } existing ? session.FindStored(existing) : null;
 }

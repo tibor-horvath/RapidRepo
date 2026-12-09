@@ -103,7 +103,8 @@ internal static class TenantReferenceVerifier
         }
     }
 
-    private static IForeignKey[] GetForeignKeys(IEntityType entityType) =>
+    /// <summary>The foreign keys of <paramref name="entityType"/> to tenant entities that the database doesn't keep within the tenant.</summary>
+    internal static IForeignKey[] GetForeignKeys(IEntityType entityType) =>
         ForeignKeys.GetValue(entityType, type => type.GetForeignKeys().Where(TenantForeignKeys.IsUnscoped).ToArray());
 
     /// <summary>

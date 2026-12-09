@@ -75,6 +75,14 @@ public sealed class UpdateSetters<TEntity>
     {
         var target = GetProperty(property);
 
+        if (IsKey(target))
+        {
+            throw new ArgumentException(
+                $"{typeof(TEntity).Name}.{target.Name} is the entity's key and can't be set by a bulk update: a row " +
+                "keeps its identity. Add a new row and delete the old one instead.",
+                nameof(property));
+        }
+
         if (ManagedProperties.Contains(typeof(TEntity), target.Name))
         {
             throw new ArgumentException(
@@ -89,6 +97,21 @@ public sealed class UpdateSetters<TEntity>
 
         _assignments.Add(PropertyAssignment<TEntity>.Create(property, value));
         return this;
+    }
+
+    /// <summary>Whether <paramref name="property"/> is the <c>Id</c> of <see cref="BaseEntity{TKey}"/>.</summary>
+    private static bool IsKey(PropertyInfo property)
+    {
+        if (property.Name != nameof(BaseEntity<int>.Id))
+            return false;
+
+        for (var type = typeof(TEntity); type is not null; type = type.BaseType)
+        {
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(BaseEntity<>))
+                return true;
+        }
+
+        return false;
     }
 
     private static PropertyInfo GetProperty(LambdaExpression property)

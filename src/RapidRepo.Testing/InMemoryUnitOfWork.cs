@@ -114,11 +114,18 @@ public class InMemoryUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>, IDisposabl
         Session.PersistAsync(Session.Tracker.DetectChanges(), cancellationToken);
 
     /// <inheritdoc />
-    protected override int ExecuteBulkUpdateCore<TEntity>(BulkUpdatePlan<TEntity> plan) => Session.ExecuteUpdate(plan);
+    protected override int ExecuteBulkUpdateCore<TEntity>(BulkUpdatePlan<TEntity> plan)
+    {
+        new TenantRules(Session).CheckBulkReferences(plan, CreateTenantGuard);
+        return Session.ExecuteUpdate(plan);
+    }
 
     /// <inheritdoc />
-    protected override Task<int> ExecuteBulkUpdateCoreAsync<TEntity>(BulkUpdatePlan<TEntity> plan, CancellationToken cancellationToken) =>
-        Session.ExecuteUpdateAsync(plan, cancellationToken);
+    protected override Task<int> ExecuteBulkUpdateCoreAsync<TEntity>(BulkUpdatePlan<TEntity> plan, CancellationToken cancellationToken)
+    {
+        new TenantRules(Session).CheckBulkReferences(plan, CreateTenantGuard);
+        return Session.ExecuteUpdateAsync(plan, cancellationToken);
+    }
 
     /// <inheritdoc />
     protected override int ExecuteBulkDeleteCore<TEntity>(BulkDeletePlan<TEntity> plan) => Session.ExecuteDelete(plan);

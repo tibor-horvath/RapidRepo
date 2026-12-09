@@ -106,7 +106,6 @@ public sealed class InMemorySession
         Tracker.AcceptChanges();
     }
 
-    /// <summary>Opens a transaction: the session's commits write to a new overlay until it ends.</summary>
     /// <summary>
     /// Runs a bulk update against the stored rows at once, in the open transaction, if any. Tracked entities are left
     /// as they are, as in a database.
@@ -151,6 +150,7 @@ public sealed class InMemorySession
             return Delete(matches);
     }
 
+    /// <summary>Opens a transaction: the session's commits write to a new overlay until it ends.</summary>
     internal TransactionOverlay BeginTransaction() => Transaction = new TransactionOverlay(Store.Committed);
 
     /// <summary>
@@ -269,10 +269,6 @@ public sealed class InMemorySession
             throw new ConcurrencyException(conflicts);
     }
 
-    /// <summary>
-    /// The row an update writes: the whole entity for an explicit update, or the stored row with only the fields the
-    /// application changed for a tracked entity, as a change-tracking provider writes only the changed columns.
-    /// </summary>
     private (Func<TEntity, bool> Matches, Action<TEntity, TEntity> Set) PrepareUpdate<TEntity>(BulkUpdatePlan<TEntity> plan)
         where TEntity : class
     {
@@ -291,21 +287,27 @@ public sealed class InMemorySession
         return BulkWrites.Predicate(plan);
     }
 
-    /// <summary>Replaces each matching row with an updated copy: stored rows are never changed in place.</summary>
+    /// <summary>
+    /// Replaces each matching row with an updated copy: stored rows are never changed in place. Every copy is made
+    /// before any is written, so a value that fails to compute writes nothing, as one statement would.
+    /// </summary>
     private int Update<TEntity>(Func<TEntity, bool> matches, Action<TEntity, TEntity> set)
         where TEntity : class
     {
         var view = View;
-        var rows = Matching(view, matches);
+        var writes = new List<(RowKey Key, TEntity Row)>();
 
-        foreach (var row in rows)
+        foreach (var row in Matching(view, matches))
         {
             var updated = (TEntity)Store.CloneRow(row);
             set(row, updated);
-            view.Put(KeyOf(row), updated);
+            writes.Add((KeyOf(row), updated));
         }
 
-        return rows.Count;
+        foreach (var (key, row) in writes)
+            view.Put(key, row);
+
+        return writes.Count;
     }
 
     private int Delete<TEntity>(Func<TEntity, bool> matches)
@@ -328,6 +330,10 @@ public sealed class InMemorySession
         where TEntity : class =>
         new(typeof(TEntity), EntityKeys.Get(row)!);
 
+    /// <summary>
+    /// The row an update writes: the whole entity for an explicit update, or the stored row with only the fields the
+    /// application changed for a tracked entity, as a change-tracking provider writes only the changed columns.
+    /// </summary>
     private object UpdatedRow(object stored, TrackedEntry entry)
     {
         if (!entry.Partial || entry.Original is null)

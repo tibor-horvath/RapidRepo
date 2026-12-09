@@ -121,19 +121,25 @@ public abstract class EfUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>
 
     /// <summary>
     /// Runs the update with EF Core's <c>ExecuteUpdate</c>, on the context's open transaction, if any. The soft-delete
-    /// filter is lifted only when the plan reaches deleted rows; the tenant filter always stays.
+    /// filter is lifted only when the plan reaches deleted rows; the tenant filter always stays. A foreign key the update
+    /// sets to another tenant's row is refused first, as at commit.
     /// </summary>
     protected override int ExecuteBulkUpdateCore<TEntity>(BulkUpdatePlan<TEntity> plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
+
+        // Synchronous all the way down: async: false makes the task complete before it is returned.
+        EfBulkWrites.VerifyReferencesAsync(DbContext, plan, CreateTenantGuard, async: false, CancellationToken.None).GetAwaiter().GetResult();
         return EfBulkWrites.Rows(DbContext, plan).ExecuteUpdate(EfBulkWrites.Setters(plan));
     }
 
     /// <inheritdoc cref="ExecuteBulkUpdateCore{TEntity}"/>
-    protected override Task<int> ExecuteBulkUpdateCoreAsync<TEntity>(BulkUpdatePlan<TEntity> plan, CancellationToken cancellationToken)
+    protected override async Task<int> ExecuteBulkUpdateCoreAsync<TEntity>(BulkUpdatePlan<TEntity> plan, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return EfBulkWrites.Rows(DbContext, plan).ExecuteUpdateAsync(EfBulkWrites.Setters(plan), cancellationToken);
+
+        await EfBulkWrites.VerifyReferencesAsync(DbContext, plan, CreateTenantGuard, async: true, cancellationToken);
+        return await EfBulkWrites.Rows(DbContext, plan).ExecuteUpdateAsync(EfBulkWrites.Setters(plan), cancellationToken);
     }
 
     /// <summary>

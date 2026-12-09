@@ -126,6 +126,57 @@ public abstract class TenantBulkWriteConformanceTests<TStore> : TenantConformanc
     }
 
     [Fact]
+    public void ExecuteUpdate_AReferenceToAnotherTenantsRow_Throws_AndWritesNothing()
+    {
+        var mine = SeedInvoice(TenantA);
+        var theirs = SeedInvoice(TenantB);
+        var payment = SeedPayment(TenantA, mine);
+
+        var update = () => As(TenantA).UnitOfWork.ExecuteUpdate<Payment>(p => true, s => s.Set(p => p.InvoiceId, theirs));
+
+        update.Should().Throw<TenantViolationException>().Which.EntityType.Should().Be<Payment>();
+        ReadPaymentAsHost(payment)!.InvoiceId.Should().Be(mine);
+    }
+
+    [Fact]
+    public async Task ExecuteUpdateAsync_AReferenceToTheCurrentTenantsRow_Succeeds()
+    {
+        var first = SeedInvoice(TenantA);
+        var second = SeedInvoice(TenantA);
+        var payment = SeedPayment(TenantA, first);
+
+        await As(TenantA).UnitOfWork.ExecuteUpdateAsync<Payment>(p => true, s => s.Set(p => p.InvoiceId, second));
+
+        ReadPaymentAsHost(payment)!.InvoiceId.Should().Be(second);
+    }
+
+    [Fact]
+    public void ExecuteUpdate_AReferenceComputedFromTheRow_Throws_AndWritesNothing()
+    {
+        var mine = SeedInvoice(TenantA);
+        SeedInvoice(TenantB);
+        var payment = SeedPayment(TenantA, mine);
+
+        var update = () => As(TenantA).UnitOfWork.ExecuteUpdate<Payment>(p => true, s => s.SetFrom(p => p.InvoiceId, p => p.InvoiceId + 1));
+
+        update.Should().Throw<TenantViolationException>();
+        ReadPaymentAsHost(payment)!.InvoiceId.Should().Be(mine);
+    }
+
+    [Fact]
+    public void ExecuteUpdate_InAHostScope_MaySetAReferenceToAnyTenantsRow()
+    {
+        var mine = SeedInvoice(TenantA);
+        var theirs = SeedInvoice(TenantB);
+        var payment = SeedPayment(TenantA, mine);
+
+        using (HostScopes.BeginHostScope())
+            WithoutTenant().UnitOfWork.ExecuteUpdate<Payment>(p => p.Id == payment, s => s.Set(p => p.InvoiceId, theirs));
+
+        ReadPaymentAsHost(payment)!.InvoiceId.Should().Be(theirs);
+    }
+
+    [Fact]
     public void BulkWrites_InAHostScope_WriteEveryTenantsRows()
     {
         var a = SeedInvoice(TenantA, "a");

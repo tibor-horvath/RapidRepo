@@ -166,14 +166,16 @@ public abstract class BulkWriteConformanceTests<TStore> : ConformanceTests<TStor
     }
 
     [Fact]
-    public void ExecuteUpdate_APropertyThatIsNotADirectSettableProperty_IsRejected()
+    public void ExecuteUpdate_TheKeyOrAPropertyThatIsNotADirectSettableProperty_IsRejected()
     {
         var unitOfWork = OpenSession().UnitOfWork;
 
+        var key = () => unitOfWork.ExecuteUpdate<Widget>(w => true, s => s.Set(w => w.Id, 42));
         var nested = () => unitOfWork.ExecuteUpdate<Widget>(w => true, s => s.Set(w => w.Name.Length, 3));
         var twice = () => unitOfWork.ExecuteUpdate<Widget>(w => true, s => s.Set(w => w.Rank, 1).Set(w => w.Rank, 2));
         var none = () => unitOfWork.ExecuteUpdate<Widget>(w => true, s => { });
 
+        key.Should().Throw<ArgumentException>();
         nested.Should().Throw<ArgumentException>();
         twice.Should().Throw<ArgumentException>();
         none.Should().Throw<ArgumentException>();

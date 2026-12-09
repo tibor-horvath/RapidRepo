@@ -248,6 +248,66 @@ public sealed class TenantCommitGuard
         }
     }
 
+    /// <summary>
+    /// Checks a reference that a bulk update sets on rows of <paramref name="entityType"/> to a row of a tenant entity,
+    /// against the tenant stored in that row. The bulk counterpart of <see cref="VerifyReference"/>, which needs an
+    /// entity instance.
+    /// </summary>
+    /// <param name="entityType">The type of the rows the bulk update writes.</param>
+    /// <param name="principalType">The tenant entity type the reference points at.</param>
+    /// <param name="foreignKeyProperties">The names of the properties that hold the reference, for the message.</param>
+    /// <param name="principalTenantId">The tenant stored in the referenced row.</param>
+    /// <exception cref="TenantViolationException">
+    /// There is no current tenant, or the referenced row belongs to another tenant.
+    /// </exception>
+    public void VerifyBulkReference(
+        Type entityType,
+        Type principalType,
+        IReadOnlyList<string> foreignKeyProperties,
+        object? principalTenantId)
+    {
+        ArgumentNullException.ThrowIfNull(entityType);
+        ArgumentNullException.ThrowIfNull(principalType);
+        ArgumentNullException.ThrowIfNull(foreignKeyProperties);
+
+        if (IsHostScope)
+            return;
+
+        if (!Equals(principalTenantId, RequireCurrentTenant(principalType, "bulk update")))
+        {
+            throw new TenantViolationException(
+                $"Cannot update the {entityType.Name} rows: their {string.Join(", ", foreignKeyProperties)} would refer " +
+                $"to a {principalType.Name} that the current tenant cannot see. A row can only refer to rows of its own " +
+                "tenant. Nothing was written.",
+                entityType);
+        }
+    }
+
+    /// <summary>
+    /// Refuses a bulk update that sets a reference to a tenant entity whose value can't be checked before writing: one
+    /// computed from each row, or only part of a composite foreign key. Does nothing in a host scope.
+    /// </summary>
+    /// <param name="entityType">The type of the rows the bulk update writes.</param>
+    /// <param name="principalType">The tenant entity type the reference points at.</param>
+    /// <param name="foreignKeyProperties">The names of the properties that hold the reference, for the message.</param>
+    /// <exception cref="TenantViolationException">Always, outside a host scope.</exception>
+    public void RejectUnverifiableBulkReference(Type entityType, Type principalType, IReadOnlyList<string> foreignKeyProperties)
+    {
+        ArgumentNullException.ThrowIfNull(entityType);
+        ArgumentNullException.ThrowIfNull(principalType);
+        ArgumentNullException.ThrowIfNull(foreignKeyProperties);
+
+        if (IsHostScope)
+            return;
+
+        throw new TenantViolationException(
+            $"Cannot update the {entityType.Name} rows: their {string.Join(", ", foreignKeyProperties)} refers to a " +
+            $"{principalType.Name}, a tenant entity, and the new value can't be checked against the current tenant " +
+            "before writing. Set every property of the reference to a value with Set, or update the rows through the " +
+            "repository. Nothing was written.",
+            entityType);
+    }
+
     private static string DescribeAction(TenantWriteKind kind) => kind == TenantWriteKind.Delete ? "delete" : "update";
 
     /// <summary>The name of the entity's tenant key, for messages: <c>TenantId</c>, or the property marked <c>[TenantKey]</c>.</summary>

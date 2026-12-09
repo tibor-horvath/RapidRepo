@@ -84,7 +84,7 @@ await unitOfWork.CommitAsync(userId: currentUserId);
 
 Each commit is its own transaction. To make several commits succeed or fail together, run them in `ExecuteInTransactionAsync`; see [Transactions](transactions.md).
 
-To update or delete many rows without loading them, use the bulk operations (`ExecuteUpdateAsync`, `ExecuteDeleteAsync`, `ExecuteHardDeleteAsync`, `ExecuteRestoreAsync`). They run at once, with the same rules as a commit; see [Bulk Operations](bulk-operations.md).
+To update or delete many rows without loading them, use the bulk operations (`ExecuteUpdateAsync`, `ExecuteDeleteAsync`, `ExecuteHardDeleteAsync`, `ExecuteRestoreAsync`). They run at once and apply the commit's soft-delete, audit, version-increment and tenant rules, but don't check an expected `Version`; see [Bulk Operations](bulk-operations.md).
 
 ---
 
