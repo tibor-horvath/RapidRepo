@@ -1,4 +1,4 @@
-using RapidRepo.Auditing;
+﻿using RapidRepo.Auditing;
 using RapidRepo.Repositories.Interfaces;
 using RapidRepo.Tenancy;
 using RapidRepo.Testing.Internal;
@@ -112,6 +112,27 @@ public class InMemoryUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>, IDisposabl
     /// <inheritdoc />
     protected override Task PersistStagedChangesAsync(CancellationToken cancellationToken) =>
         Session.PersistAsync(Session.Tracker.DetectChanges(), cancellationToken);
+
+    /// <inheritdoc />
+    protected override int ExecuteBulkUpdateCore<TEntity>(BulkUpdatePlan<TEntity> plan)
+    {
+        new TenantRules(Session).CheckBulkReferences(plan, CreateTenantGuard);
+        return Session.ExecuteUpdate(plan);
+    }
+
+    /// <inheritdoc />
+    protected override Task<int> ExecuteBulkUpdateCoreAsync<TEntity>(BulkUpdatePlan<TEntity> plan, CancellationToken cancellationToken)
+    {
+        new TenantRules(Session).CheckBulkReferences(plan, CreateTenantGuard);
+        return Session.ExecuteUpdateAsync(plan, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    protected override int ExecuteBulkDeleteCore<TEntity>(BulkDeletePlan<TEntity> plan) => Session.ExecuteDelete(plan);
+
+    /// <inheritdoc />
+    protected override Task<int> ExecuteBulkDeleteCoreAsync<TEntity>(BulkDeletePlan<TEntity> plan, CancellationToken cancellationToken) =>
+        Session.ExecuteDeleteAsync(plan, cancellationToken);
 
     /// <summary>
     /// Opens a transaction, or joins the open one (<see cref="JoinedTransaction"/>). The isolation level is ignored:

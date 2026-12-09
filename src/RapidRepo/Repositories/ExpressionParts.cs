@@ -38,8 +38,28 @@ internal static class CapturedValue
         return Expression.Property(Expression.Constant(holder), nameof(Holder<object>.Value));
     }
 
-    private sealed class Holder<T>(T value)
+    /// <summary>Reads the value <paramref name="expression"/> holds, when <see cref="Of"/> built it.</summary>
+    public static bool TryRead(Expression expression, out object? value)
+    {
+        if (expression is MemberExpression { Expression: ConstantExpression { Value: IHolder holder } })
+        {
+            value = holder.Value;
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    private interface IHolder
+    {
+        object? Value { get; }
+    }
+
+    private sealed class Holder<T>(T value) : IHolder
     {
         public T Value { get; } = value;
+
+        object? IHolder.Value => Value;
     }
 }

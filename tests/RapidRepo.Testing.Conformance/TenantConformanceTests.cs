@@ -11,20 +11,9 @@ namespace RapidRepo.Testing.Conformance;
 /// another tenant's id. Opt-in: only providers with an <see cref="ITenantConformanceStore"/> run it.
 /// </summary>
 /// <typeparam name="TStore">The provider's store.</typeparam>
-public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
+public abstract class TenantConformanceTests<TStore> : TenantConformanceFixture<TStore>
     where TStore : ITenantConformanceStore, new()
 {
-    /// <summary>A tenant.</summary>
-    protected static readonly Guid TenantA = new("00000000-0000-0000-0000-0000000000aa");
-
-    /// <summary>Another tenant.</summary>
-    protected static readonly Guid TenantB = new("00000000-0000-0000-0000-0000000000bb");
-
-    private static readonly ReadOptions IncludeDeleted = new() { IncludeDeleted = true };
-
-    private readonly ITenantScope<Guid> _tenantScope = new TenantScope<Guid>();
-    private readonly ITenantHostScope _hostScope = new TenantHostScope();
-
     // ── Stamping ───────────────────────────────────────────────────────────────
 
     [Fact]
@@ -309,7 +298,7 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
     {
         var theirs = SeedInvoice(TenantB);
 
-        using (_hostScope.BeginHostScope())
+        using (HostScopes.BeginHostScope())
         {
             var session = WithoutTenant();
             session.Payments().Add(new Payment { TenantId = TenantA, InvoiceId = theirs });
@@ -365,7 +354,7 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
     {
         SeedInvoice(TenantB, "theirs");
 
-        using (_tenantScope.Override(TenantA))
+        using (TenantScopes.Override(TenantA))
         {
             var session = WithoutTenant();
             session.Invoices().Add(new Invoice { Title = "mine" });
@@ -383,11 +372,11 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
         SeedInvoice(TenantA, "a");
         SeedInvoice(TenantB, "b");
 
-        using (_tenantScope.Override(TenantB))
+        using (TenantScopes.Override(TenantB))
         {
             As(TenantA).Invoices().GetAll().Select(i => i.Title).Should().BeEquivalentTo(["b"]);
 
-            using (_tenantScope.Override(TenantA))
+            using (TenantScopes.Override(TenantA))
                 As(TenantB).Invoices().GetAll().Select(i => i.Title).Should().BeEquivalentTo(["a"]);
 
             As(TenantA).Invoices().GetAll().Select(i => i.Title).Should().BeEquivalentTo(["b"]);
@@ -402,7 +391,7 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
         SeedInvoice(TenantA, "a");
         var theirs = SeedInvoice(TenantB, "b");
 
-        using (_hostScope.BeginHostScope())
+        using (HostScopes.BeginHostScope())
         {
             WithoutTenant().Invoices().Count().Should().Be(2);
 
@@ -419,7 +408,7 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
     [Fact]
     public void HostScope_RequiresAnExplicitTenantId_OnAdd()
     {
-        using var host = _hostScope.BeginHostScope();
+        using var host = HostScopes.BeginHostScope();
         var session = WithoutTenant();
         session.Invoices().Add(new Invoice { Title = "nobody's" });
 
@@ -434,8 +423,8 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
         SeedInvoice(TenantA, "a");
         SeedInvoice(TenantB, "b");
 
-        using (_hostScope.BeginHostScope())
-        using (_tenantScope.Override(TenantA))
+        using (HostScopes.BeginHostScope())
+        using (TenantScopes.Override(TenantA))
             WithoutTenant().Invoices().GetAll().Select(i => i.Title).Should().BeEquivalentTo(["a"]);
     }
 
@@ -497,98 +486,5 @@ public abstract class TenantConformanceTests<TStore> : ConformanceTests<TStore>
 
         commit.Should().Throw<TenantViolationException>().WithMessage("*HouseholdId was changed*");
         ReadChoreAsHost(mine)!.HouseholdId.Should().Be(TenantA);
-    }
-
-    // ── Helpers ────────────────────────────────────────────────────────────────
-
-    /// <summary>Opens a session whose provider returns <paramref name="tenantId"/>.</summary>
-    protected IConformanceSession As(Guid tenantId) => Track(Store.OpenSession(Clock, new ConformanceTenant(tenantId)));
-
-    /// <summary>Opens a session whose provider returns no tenant.</summary>
-    protected IConformanceSession WithoutTenant() => Track(Store.OpenSession(Clock, new ConformanceTenant(null)));
-
-    /// <summary>Adds an invoice as <paramref name="tenantId"/>, optionally soft-deleting it, and returns its id.</summary>
-    protected int SeedInvoice(Guid tenantId, string title = "", bool deleted = false)
-    {
-        var invoice = new Invoice { Title = title };
-
-        var session = As(tenantId);
-        session.Invoices().Add(invoice);
-        session.UnitOfWork.Commit();
-
-        if (deleted)
-        {
-            var delete = As(tenantId);
-            delete.Invoices().DeleteById(invoice.Id);
-            delete.UnitOfWork.Commit();
-        }
-
-        return invoice.Id;
-    }
-
-    /// <summary>Reads an invoice of any tenant, deleted or not.</summary>
-    protected Invoice? ReadAsHost(int id)
-    {
-        using var host = _hostScope.BeginHostScope();
-        return WithoutTenant().Invoices().GetById(id, IncludeDeleted);
-    }
-
-    /// <summary>Adds a payment of <paramref name="invoiceId"/> as <paramref name="tenantId"/> and returns its id.</summary>
-    protected int SeedPayment(Guid tenantId, int invoiceId)
-    {
-        var payment = new Payment { InvoiceId = invoiceId };
-
-        var session = As(tenantId);
-        session.Payments().Add(payment);
-        session.UnitOfWork.Commit();
-
-        return payment.Id;
-    }
-
-    /// <summary>Reads a payment of any tenant.</summary>
-    protected Payment? ReadPaymentAsHost(int id)
-    {
-        using var host = _hostScope.BeginHostScope();
-        return WithoutTenant().Payments().GetById(id);
-    }
-
-    /// <summary>Counts every tenant's payments.</summary>
-    protected long CountPaymentsAsHost()
-    {
-        using var host = _hostScope.BeginHostScope();
-        return WithoutTenant().Payments().Count();
-    }
-
-    /// <summary>Adds a chore as <paramref name="tenantId"/> and returns its id.</summary>
-    protected int SeedChore(Guid tenantId, string title = "")
-    {
-        var chore = new Chore { Title = title };
-
-        var session = As(tenantId);
-        session.Chores().Add(chore);
-        session.UnitOfWork.Commit();
-
-        return chore.Id;
-    }
-
-    /// <summary>Reads a chore of any tenant.</summary>
-    protected Chore? ReadChoreAsHost(int id)
-    {
-        using var host = _hostScope.BeginHostScope();
-        return WithoutTenant().Chores().GetById(id);
-    }
-
-    /// <summary>Counts every tenant's chores.</summary>
-    protected long CountChoresAsHost()
-    {
-        using var host = _hostScope.BeginHostScope();
-        return WithoutTenant().Chores().Count();
-    }
-
-    /// <summary>Counts every tenant's invoices, deleted or not.</summary>
-    protected long CountAsHost()
-    {
-        using var host = _hostScope.BeginHostScope();
-        return WithoutTenant().Invoices().Count(options: IncludeDeleted);
     }
 }

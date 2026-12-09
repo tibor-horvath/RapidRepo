@@ -4,6 +4,7 @@ using RapidRepo.Entities.Interfaces;
 using RapidRepo.Repositories;
 using RapidRepo.Tenancy;
 using RapidRepo.Testing.Internal;
+using RapidRepo.UnitOfWork;
 
 namespace RapidRepo.Testing;
 
@@ -103,6 +104,50 @@ public sealed class InMemorySession
             Write(changes);
 
         Tracker.AcceptChanges();
+    }
+
+    /// <summary>
+    /// Runs a bulk update against the stored rows at once, in the open transaction, if any. Tracked entities are left
+    /// as they are, as in a database.
+    /// </summary>
+    internal int ExecuteUpdate<TEntity>(BulkUpdatePlan<TEntity> plan)
+        where TEntity : class
+    {
+        var (matches, set) = PrepareUpdate(plan);
+
+        using (Store.Lock.Enter())
+            return Update(matches, set);
+    }
+
+    internal async Task<int> ExecuteUpdateAsync<TEntity>(BulkUpdatePlan<TEntity> plan, CancellationToken cancellationToken)
+        where TEntity : class
+    {
+        var (matches, set) = PrepareUpdate(plan);
+
+        using (await Store.Lock.EnterAsync(cancellationToken).ConfigureAwait(false))
+            return Update(matches, set);
+    }
+
+    /// <summary>
+    /// Runs a bulk delete against the stored rows at once, in the open transaction, if any. Tracked entities are left
+    /// as they are, as in a database.
+    /// </summary>
+    internal int ExecuteDelete<TEntity>(BulkDeletePlan<TEntity> plan)
+        where TEntity : class
+    {
+        var matches = PrepareDelete(plan);
+
+        using (Store.Lock.Enter())
+            return Delete(matches);
+    }
+
+    internal async Task<int> ExecuteDeleteAsync<TEntity>(BulkDeletePlan<TEntity> plan, CancellationToken cancellationToken)
+        where TEntity : class
+    {
+        var matches = PrepareDelete(plan);
+
+        using (await Store.Lock.EnterAsync(cancellationToken).ConfigureAwait(false))
+            return Delete(matches);
     }
 
     /// <summary>Opens a transaction: the session's commits write to a new overlay until it ends.</summary>
@@ -223,6 +268,67 @@ public sealed class InMemorySession
         if (conflicts.Count > 0)
             throw new ConcurrencyException(conflicts);
     }
+
+    private (Func<TEntity, bool> Matches, Action<TEntity, TEntity> Set) PrepareUpdate<TEntity>(BulkUpdatePlan<TEntity> plan)
+        where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        Rules.CheckBulkWrite(plan);
+        return (BulkWrites.Predicate(plan), BulkWrites.Setters(plan));
+    }
+
+    private Func<TEntity, bool> PrepareDelete<TEntity>(BulkDeletePlan<TEntity> plan)
+        where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        Rules.CheckBulkWrite(plan);
+        return BulkWrites.Predicate(plan);
+    }
+
+    /// <summary>
+    /// Replaces each matching row with an updated copy: stored rows are never changed in place. Every copy is made
+    /// before any is written, so a value that fails to compute writes nothing, as one statement would.
+    /// </summary>
+    private int Update<TEntity>(Func<TEntity, bool> matches, Action<TEntity, TEntity> set)
+        where TEntity : class
+    {
+        var view = View;
+        var writes = new List<(RowKey Key, TEntity Row)>();
+
+        foreach (var row in Matching(view, matches))
+        {
+            var updated = (TEntity)Store.CloneRow(row);
+            set(row, updated);
+            writes.Add((KeyOf(row), updated));
+        }
+
+        foreach (var (key, row) in writes)
+            view.Put(key, row);
+
+        return writes.Count;
+    }
+
+    private int Delete<TEntity>(Func<TEntity, bool> matches)
+        where TEntity : class
+    {
+        var view = View;
+        var rows = Matching(view, matches);
+
+        foreach (var row in rows)
+            view.Remove(KeyOf(row));
+
+        return rows.Count;
+    }
+
+    private static List<TEntity> Matching<TEntity>(IRowSet view, Func<TEntity, bool> matches)
+        where TEntity : class =>
+        [.. view.Rows(typeof(TEntity)).Cast<TEntity>().Where(matches)];
+
+    private static RowKey KeyOf<TEntity>(TEntity row)
+        where TEntity : class =>
+        new(typeof(TEntity), EntityKeys.Get(row)!);
 
     /// <summary>
     /// The row an update writes: the whole entity for an explicit update, or the stored row with only the fields the

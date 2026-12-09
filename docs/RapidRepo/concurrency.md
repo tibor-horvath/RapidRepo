@@ -52,7 +52,7 @@ After a successful commit, the entity holds the new version, so you can return i
 
 The check identifies the row by its key and version. A store that reuses the key of a deleted versioned entity can let a stale update or delete match the new row once it reaches the same version, so don't reuse the keys of versioned entities. Most generated keys are never reused, but some stores recycle them, such as SQLite's `INTEGER PRIMARY KEY` without `AUTOINCREMENT`.
 
-Don't increment `Version` yourself. Writes made outside the unit of work, such as raw SQL or bulk updates, don't change it either. Increment it there by hand, or concurrent edits won't notice those writes.
+Don't increment `Version` yourself. The unit of work's [bulk operations](bulk-operations.md) increment it for every row they update, soft-delete or restore. Writes made outside the unit of work, such as raw SQL or EF Core's own `ExecuteUpdate`, don't change it. Increment it there by hand, or concurrent edits won't notice those writes.
 
 ---
 

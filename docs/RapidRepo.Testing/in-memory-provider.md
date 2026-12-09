@@ -16,6 +16,7 @@ dotnet add package RapidRepo.Testing
 - [A generated unit of work](#a-generated-unit-of-work)
 - [Change tracking](#change-tracking)
 - [Transactions](#transactions)
+- [Bulk operations](#bulk-operations)
 - [Keys](#keys)
 - [Tenancy](#tenancy)
 - [Portable expressions](#portable-expressions)
@@ -153,6 +154,12 @@ await transaction.CommitAsync();
 - Disposing without committing rolls back. Other units of work's commits in the meantime are kept.
 - There are no locks. When the transaction commits, a row it changed that another unit of work changed, deleted or replaced in the meantime makes the commit throw `ConcurrencyException`, versioned or not, and nothing of the transaction is stored.
 - A key generated inside a rolled-back transaction is not handed out again, as with an identity column.
+
+---
+
+## Bulk operations
+
+The unit of work's [bulk operations](../RapidRepo/bulk-operations.md) work as with a database: `ExecuteUpdateAsync`, `ExecuteDeleteAsync`, `ExecuteHardDeleteAsync` and `ExecuteRestoreAsync` write the stored rows at once, in the open transaction, if any, and leave the entities the unit of work tracks as they are. Their conditions and computed values follow the [portable expression](#portable-expressions) rules, like reads.
 
 ---
 

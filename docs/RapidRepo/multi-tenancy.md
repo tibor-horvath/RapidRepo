@@ -241,7 +241,7 @@ The validation also runs on first use, the first time a tenant entity of a model
 ## What is not guarded
 
 - **Raw SQL** (`FromSql`, `ExecuteSql`) and any other client of the database.
-- **Bulk updates.** With EF Core, `ExecuteUpdate` and `ExecuteDelete` stay scoped to the current tenant, because they honour query filters. They bypass stamping and the `TenantId` guard, so never set `TenantId` in them.
+- **Bulk updates outside the unit of work.** The unit of work's [bulk operations](bulk-operations.md) apply the tenant rules: outside a host scope they require a current tenant, throw without one, write only that tenant's rows, and refuse a foreign key to another tenant's row; inside a host scope they need no tenant and write the matching rows of every tenant. They always refuse to set `TenantId`. EF Core's own `ExecuteUpdate` and `ExecuteDelete` on the `DbContext` stay scoped to the current tenant, because they honour query filters, but bypass stamping and the `TenantId` guard, so never set `TenantId` in them.
 - **Unique indexes.** With a global unique index, a unique-violation error tells tenant B that tenant A's value exists. Include `TenantId` in unique indexes.
 - **String tenant keys that differ only in case.** The database compares `TenantId` with its collation, which is case-insensitive by default on SQL Server, while the commit compares tenant keys exactly. Two tenants `acme` and `ACME` would share rows in reads. Use one canonical form for string tenant keys (or a `Guid`), or give the `TenantId` column a case-sensitive collation.
 

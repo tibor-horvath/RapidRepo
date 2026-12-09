@@ -132,6 +132,10 @@ Transactions are optional: without an override, the transaction members throw `N
 
 While a transaction is open, `PersistStagedChanges` / `PersistStagedChangesAsync` must write in it rather than open their own. The `TransactionConformanceTests` check commit, rollback, joining and the hand-opened form.
 
+### Bulk operations
+
+Bulk operations are optional as well: without an override, `ExecuteUpdate`, `ExecuteDelete`, `ExecuteHardDelete` and `ExecuteRestore` throw `NotSupportedException`. The core applies the soft-delete, audit, version and tenant rules and passes a `BulkUpdatePlan<TEntity>` or `BulkDeletePlan<TEntity>` to `ExecuteBulkUpdateCore` / `ExecuteBulkDeleteCore` (and their async variants), which only translate it. See [Bulk Operations — Implementing it in a provider](bulk-operations.md#implementing-it-in-a-provider). The `BulkWriteConformanceTests` and `TenantBulkWriteConformanceTests` check the rules.
+
 ### Multi-tenancy
 
 Tenancy is optional too. A tenant entity has one property marked `[TenantKey]`, on the class or on an interface it implements; `ITenantEntity<TTenantKey>` is such an interface, with `TenantId` as the key. Read the key's type and name from `TenantTraits.GetTenantKeyType` and `GetTenantKeyPropertyName`, and its value with `GetTenantId`: never assume the name `TenantId`. Below, `TenantId` means the entity's tenant key. A provider that supports it:
