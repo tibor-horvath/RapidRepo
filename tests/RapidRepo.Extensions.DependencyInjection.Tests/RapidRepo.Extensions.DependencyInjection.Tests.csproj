@@ -12,17 +12,17 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="10.1.0">
+    <PackageReference Include="coverlet.collector" Version="10.1.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.*" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <!-- mtp-off: run through VSTest (xunit.runner.visualstudio + coverlet.collector + coverlet.runsettings), which
          CI uses; the default xunit.v3 package switches dotnet test to Microsoft.Testing.Platform. -->
-    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
