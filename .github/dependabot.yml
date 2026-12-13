@@ -40,6 +40,10 @@ updates:
       - dependency-name: "Microsoft.CodeAnalysis.Analyzers"
       - dependency-name: "Microsoft.Extensions.DependencyInjection.Abstractions"
         update-types: ["version-update:semver-major"]
+      # Pinned to the lowest version of each major on purpose (see RapidRepo.Extensions.DependencyInjection.csproj).
+      # The net10.0 and net11.0 references share one package name, so Dependabot applies a net11.0 patch bump
+      # to the net10.0 line too, which pulls DependencyInjection.Abstractions 11 into net10.0 (NU1605).
+      - dependency-name: "Microsoft.Extensions.Hosting.Abstractions"
       - dependency-name: "Microsoft.EntityFrameworkCore"
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.EntityFrameworkCore.Relational"
