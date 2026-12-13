@@ -41,7 +41,7 @@ concurrency:
 jobs:
   vulnerable-packages:
     name: Vulnerable packages
-    uses: tibor-horvath/ci-toolkit/.github/workflows/dotnet-vulnerable-packages.yml@c97cf48f4e459a501fcb6a1f49d6d9216cd69a0b # v2.1.1
+    uses: tibor-horvath/ci-toolkit/.github/workflows/dotnet-vulnerable-packages.yml@130faf644f2381684948d413720c797779b49859 # v2.2.0
     with:
       dotnet-version: "11.0.x"
       project: "RapidRepo.sln"
@@ -53,7 +53,7 @@ jobs:
   dependency-review:
     name: Dependency review
     if: github.event_name == 'pull_request'
-    uses: tibor-horvath/ci-toolkit/.github/workflows/dependency-review.yml@c97cf48f4e459a501fcb6a1f49d6d9216cd69a0b # v2.1.1
+    uses: tibor-horvath/ci-toolkit/.github/workflows/dependency-review.yml@130faf644f2381684948d413720c797779b49859 # v2.2.0
     permissions:
       contents: read
       pull-requests: write

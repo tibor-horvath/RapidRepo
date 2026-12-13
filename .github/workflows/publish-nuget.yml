@@ -30,7 +30,7 @@ jobs:
       # Version defaults to the release tag (leading 'v' stripped);
       # test projects are IsPackable=false, so only the libraries publish.
       - name: Pack + push to NuGet
-        uses: tibor-horvath/ci-toolkit/.github/actions/nuget-publish@c97cf48f4e459a501fcb6a1f49d6d9216cd69a0b # v2.1.1
+        uses: tibor-horvath/ci-toolkit/.github/actions/nuget-publish@130faf644f2381684948d413720c797779b49859 # v2.2.0
         with:
           dotnet-version: "11.0.x"
           nuget-user: ${{ vars.NUGET_USER }}
