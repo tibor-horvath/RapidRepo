@@ -10,7 +10,7 @@ jobs:
     name: Auto-merge
     # Approves and auto-merges patch and minor bumps (all ecosystems, grouped PRs only
     # when every member qualifies). Majors are left for review; CODEOWNERS requests it.
-    uses: tibor-horvath/ci-toolkit/.github/workflows/dependabot-automerge.yml@c97cf48f4e459a501fcb6a1f49d6d9216cd69a0b # v2.1.1
+    uses: tibor-horvath/ci-toolkit/.github/workflows/dependabot-automerge.yml@130faf644f2381684948d413720c797779b49859 # v2.2.0
     permissions:
       contents: write
       pull-requests: write

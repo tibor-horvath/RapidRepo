@@ -21,7 +21,7 @@ jobs:
   title:
     name: PR title
     if: github.event_name == 'pull_request_target'
-    uses: tibor-horvath/ci-toolkit/.github/workflows/pr-title-lint.yml@c97cf48f4e459a501fcb6a1f49d6d9216cd69a0b # v2.1.1
+    uses: tibor-horvath/ci-toolkit/.github/workflows/pr-title-lint.yml@130faf644f2381684948d413720c797779b49859 # v2.2.0
     permissions:
       pull-requests: read
 
@@ -100,7 +100,7 @@ jobs:
   workflows:
     name: Workflow lint
     if: github.event_name == 'pull_request'
-    uses: tibor-horvath/ci-toolkit/.github/workflows/workflow-lint.yml@c97cf48f4e459a501fcb6a1f49d6d9216cd69a0b # v2.1.1
+    uses: tibor-horvath/ci-toolkit/.github/workflows/workflow-lint.yml@130faf644f2381684948d413720c797779b49859 # v2.2.0
     with:
       # Newer than the toolkit's default (1.7.7), which doesn't know
       # newer workflow keys such as the `models` permission.
