@@ -1,5 +1,17 @@
 # Changelog
 
+## [10.2.0](https://github.com/tibor-horvath/RapidRepo/compare/10.1.0...10.2.0) (2026-12-22)
+
+
+### Features
+
+* **repositories:** add Sum, Average, CountBy and SumBy aggregates  ([#234](https://github.com/tibor-horvath/RapidRepo/issues/234)) ([0a16787](https://github.com/tibor-horvath/RapidRepo/commit/0a167876ffb815bcbab57f5edf7bd4d59eaa21b4))
+
+
+### Bug Fixes
+
+* **deps:** Bump googleapis/release-please-action from 5.0.3 to 5.0.4 in the actions group ([#238](https://github.com/tibor-horvath/RapidRepo/issues/238)) ([6513170](https://github.com/tibor-horvath/RapidRepo/commit/65131703b16349d44b56d07e20ac981fa13bf37d))
+
 ## [10.1.0](https://github.com/tibor-horvath/RapidRepo/compare/10.0.0...10.1.0) (2026-12-09)
 
 
