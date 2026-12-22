@@ -510,8 +510,7 @@ public partial class InMemoryRepository<TEntity, TKey>
         ArgumentNullException.ThrowIfNull(keySelector);
 
         Session.Rules.CheckSelector(keySelector);
-        return Rows(SpecificationEvaluator.EnsureAggregatable(specification, nameof(CountBy)), options, ordered: false)
-            .GroupBy(keySelector);
+        return Runnable(Grouping(specification, options, nameof(CountBy)).GroupBy(keySelector));
     }
 
     /// <summary>The groups of a grouped aggregate such as <c>SumBy</c>, holding the values it adds up.</summary>
@@ -527,7 +526,18 @@ public partial class InMemoryRepository<TEntity, TKey>
 
         Session.Rules.CheckSelector(keySelector);
         Session.Rules.CheckSelector(valueSelector);
-        return Rows(SpecificationEvaluator.EnsureAggregatable(specification, aggregate), options, ordered: false)
-            .GroupBy(keySelector, valueSelector);
+        return Runnable(Grouping(specification, options, aggregate).GroupBy(keySelector, valueSelector));
+    }
+
+    /// <summary>
+    /// The rows a grouped aggregate groups, after the strict checks, not yet made runnable: the caller adds its
+    /// selectors first, so that <see cref="Runnable{T}"/> evaluates their captured values once, as for the other reads.
+    /// </summary>
+    private IQueryable<TEntity> Grouping(Specification<TEntity>? specification, ReadOptions? options, string aggregate)
+    {
+        SpecificationEvaluator.EnsureAggregatable(specification, aggregate);
+
+        Session.Rules.CheckRead(specification, options);
+        return SpecificationEvaluator.Apply<TEntity, TKey>(Source(options), specification, ordered: false);
     }
 }
