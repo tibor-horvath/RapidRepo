@@ -81,7 +81,7 @@ public abstract class AggregateConformanceTests<TStore> : ConformanceTests<TStor
 
         InNewSession(s => s.Widgets().Sum(w => w.Tag == null ? null : (int?)w.Rank))
             .Should().Be(6, "the untagged widgets (2 and 1) have no value");
-        InNewSession(s => s.Widgets().Sum(w => (int?)null, spec => spec.Where(w => w.Tag == null)))
+        InNewSession(s => s.Widgets().Sum(w => w.Tag == null ? null : (int?)w.Rank, spec => spec.Where(w => w.Tag == null)))
             .Should().Be(0, "a sum of nothing but nulls is 0, as in LINQ");
     }
 

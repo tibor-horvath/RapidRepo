@@ -107,17 +107,18 @@ public abstract class TenantConformanceTests<TStore> : TenantConformanceFixture<
         var theirs = SeedInvoice(TenantB, "b1");
         SeedPayment(TenantA, mine, 10m);
         SeedPayment(TenantA, mine, 20m);
-        SeedPayment(TenantA, alsoMine, 5m);
+        SeedPayment(TenantA, alsoMine, 6m);
         SeedPayment(TenantB, theirs, 1000m);
 
         var payments = As(TenantA).Payments();
 
-        payments.Sum(p => p.Amount).Should().Be(35m);
-        (await payments.AverageAsync(p => p.Amount)).Should().Be(35m / 3);
+        // Amounts whose average is exact: databases round a decimal average to their own precision.
+        payments.Sum(p => p.Amount).Should().Be(36m);
+        (await payments.AverageAsync(p => p.Amount)).Should().Be(12m);
         payments.CountBy(p => p.InvoiceId).Should().BeEquivalentTo(
             [new Group<int, long>(mine, 2), new Group<int, long>(alsoMine, 1)]);
         (await payments.SumByAsync(p => p.InvoiceId, p => p.Amount)).Should().BeEquivalentTo(
-            [new Group<int, decimal>(mine, 30m), new Group<int, decimal>(alsoMine, 5m)]);
+            [new Group<int, decimal>(mine, 30m), new Group<int, decimal>(alsoMine, 6m)]);
     }
 
     [Fact]

@@ -321,6 +321,7 @@ SQL `DISTINCT` can't order by columns outside the projection, so a distinct spec
 - As in LINQ, `Max`, `Min` and `Average` over an empty set throw `InvalidOperationException` for a non-nullable value, and return `null` for a nullable one.
 - As in LINQ, `Sum` over an empty set is 0, also for a nullable selector, and `Sum`, `Average` and `SumBy` skip `null` values.
 - `Sum` and `SumBy` return the selector's type, so an `int` or `long` sum can overflow. Like LINQ and the database, it then throws, rather than wrapping around. To avoid it, cast in the selector: `Sum(o => (long)o.Quantity)`.
+- The database computes `Average`, so a `decimal` average that doesn't divide evenly comes back at the database's precision: SQL Server returns 11.666666 for 35 / 3, where .NET gives 28 digits.
 - Soft-deleted entities are left out unless `IncludeDeleted` is set, and the [tenant filter](multi-tenancy.md) applies, as for every other read.
 - The specification's window applies, and its order only decides which entities the window holds; without a window, the order is ignored. Its projection is not used.
 
