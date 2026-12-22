@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using RapidRepo.Dtos;
 using RapidRepo.Entities;
 using RapidRepo.Repositories;
 using System.Linq.Expressions;
@@ -277,6 +278,80 @@ public class ReadOnlyRepositoryBaseTests
     }
 
     [Fact]
+    public void NumericAndGroupedBuilderReads_ForwardTheSelector_AndRunTheBuilderOnce()
+    {
+        Expression<Func<Item, int>> rank = e => e.Rank;
+        Expression<Func<Item, decimal?>> price = e => e.Rank;
+        Expression<Func<Item, long>> wide = e => e.Rank;
+        var built = Specification<Item>.Where(Condition);
+
+        var reads = new (string Method, LambdaExpression Selector, Func<RecordingRepository, EntityBuild, object> Read)[]
+        {
+            ("Sum", rank, (repo, build) => repo.Sum(rank, build, Options)),
+            ("SumAsync", rank, (repo, build) => repo.SumAsync(rank, build, Options)),
+            ("Average", price, (repo, build) => repo.Average(price, build, Options)!),
+            ("AverageAsync", price, (repo, build) => repo.AverageAsync(price, build, Options)),
+            ("CountBy", rank, (repo, build) => repo.CountBy(rank, build, Options)),
+            ("CountByAsync", rank, (repo, build) => repo.CountByAsync(rank, build, Options)),
+            ("SumBy", wide, (repo, build) => repo.SumBy(rank, wide, build, Options)),
+            ("SumByAsync", wide, (repo, build) => repo.SumByAsync(rank, wide, build, Options)),
+        };
+
+        foreach (var (method, selector, read) in reads)
+        {
+            var runs = 0;
+            var call = SingleCall(repo => read(repo, _ => { runs++; return built; }) ?? new object());
+
+            runs.Should().Be(1, method);
+            call.Method.Should().Be(method);
+            call.Specification.Should().BeSameAs(built, method);
+            call.Selector.Should().BeSameAs(selector, method);
+            call.Options.Should().BeSameAs(Options, method);
+        }
+    }
+
+    [Fact]
+    public void NumericAndGroupedBuilderReads_RejectANullSelector_BeforeRunningTheBuilder()
+    {
+        var runs = 0;
+        Specification<Item> Build(SpecificationBuilder<Item> spec) { runs++; return spec.All(); }
+
+        var reads = new Func<RecordingRepository, object>[]
+        {
+            repo => repo.Sum((Expression<Func<Item, int>>)null!, Build),
+            repo => repo.AverageAsync((Expression<Func<Item, double>>)null!, Build),
+            repo => repo.CountBy<int>(null!, Build),
+            repo => repo.SumByAsync<int>(null!, e => e.Rank, Build),
+            repo => repo.SumBy(e => e.Rank, (Expression<Func<Item, float?>>)null!, Build),
+        };
+
+        foreach (var read in reads)
+            ShouldThrowWithoutReading(read, "a null selector");
+
+        runs.Should().Be(0);
+    }
+
+    [Fact]
+    public void NumericAndGroupedAggregates_ThrowNotSupported_UntilTheProviderOverridesThem()
+    {
+        var repo = new RecordingRepository();
+        RapidRepo.Repositories.Interfaces.IReadOnlyRepository<Item, int> contract = repo;
+
+        var reads = new Func<object>[]
+        {
+            () => repo.Sum(e => (double)e.Rank),
+            () => repo.SumAsync(e => (double)e.Rank, spec => spec.All()),
+            () => contract.Average(e => (long)e.Rank)!,
+            () => contract.SumBy(e => e.Rank, e => e.Rank, spec => spec.All()),
+        };
+
+        foreach (var read in reads)
+            ((Action)(() => Await(read()))).Should().Throw<NotSupportedException>().WithMessage("*RecordingRepository*");
+
+        repo.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
     public void IdReads_ForwardAnIdCriterion_ToTheMatchingSpecificationRead()
     {
         var reads = new (string Method, Func<RecordingRepository, object> Read)[]
@@ -503,6 +578,61 @@ public class ReadOnlyRepositoryBaseTests
             ReadOptions? options = null,
             CancellationToken cancellationToken = default) =>
             RecordAsync<TValue>(specification, options, selector);
+
+        public override int Sum(
+            Expression<Func<Item, int>> selector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null) =>
+            Record<int>(specification, options, selector);
+
+        public override Task<int> SumAsync(
+            Expression<Func<Item, int>> selector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            RecordAsync<int>(specification, options, selector);
+
+        public override decimal? Average(
+            Expression<Func<Item, decimal?>> selector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null) =>
+            Record<decimal?>(specification, options, selector);
+
+        public override Task<decimal?> AverageAsync(
+            Expression<Func<Item, decimal?>> selector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            RecordAsync<decimal?>(specification, options, selector);
+
+        public override IReadOnlyList<Group<TGroupKey, long>> CountBy<TGroupKey>(
+            Expression<Func<Item, TGroupKey>> keySelector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null) =>
+            Record<IReadOnlyList<Group<TGroupKey, long>>>(specification, options, keySelector);
+
+        public override Task<IReadOnlyList<Group<TGroupKey, long>>> CountByAsync<TGroupKey>(
+            Expression<Func<Item, TGroupKey>> keySelector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            RecordAsync<IReadOnlyList<Group<TGroupKey, long>>>(specification, options, keySelector);
+
+        // Records the value selector: the key selector is checked by the CountBy rows.
+        public override IReadOnlyList<Group<TGroupKey, long>> SumBy<TGroupKey>(
+            Expression<Func<Item, TGroupKey>> keySelector,
+            Expression<Func<Item, long>> valueSelector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null) =>
+            Record<IReadOnlyList<Group<TGroupKey, long>>>(specification, options, valueSelector);
+
+        public override Task<IReadOnlyList<Group<TGroupKey, long>>> SumByAsync<TGroupKey>(
+            Expression<Func<Item, TGroupKey>> keySelector,
+            Expression<Func<Item, long>> valueSelector,
+            Specification<Item>? specification = null,
+            ReadOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            RecordAsync<IReadOnlyList<Group<TGroupKey, long>>>(specification, options, valueSelector);
 
         public override Item? GetFirstOrDefault(Specification<Item>? specification = null, ReadOptions? options = null) =>
             Record<Item?>(specification, options);

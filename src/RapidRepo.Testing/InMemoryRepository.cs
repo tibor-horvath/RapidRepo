@@ -26,7 +26,7 @@ namespace RapidRepo.Testing;
 /// </remarks>
 /// <typeparam name="TEntity">The type of the entity.</typeparam>
 /// <typeparam name="TKey">The type of the entity's identifier.</typeparam>
-public class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity, TKey>, IRepository<TEntity, TKey>
+public partial class InMemoryRepository<TEntity, TKey> : ReadOnlyRepositoryBase<TEntity, TKey>, IRepository<TEntity, TKey>
     where TEntity : BaseEntity<TKey>
     where TKey : notnull
 {

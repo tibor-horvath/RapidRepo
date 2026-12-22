@@ -13,6 +13,7 @@ public sealed class InMemoryQueryConformanceTests : QueryConformanceTests<EfInMe
 public sealed class InMemoryQueryExpressionConformanceTests : QueryExpressionConformanceTests<EfInMemoryConformanceStore>;
 public sealed class InMemorySpecificationConformanceTests : SpecificationConformanceTests<EfInMemoryConformanceStore>;
 public sealed class InMemoryWindowConformanceTests : WindowConformanceTests<EfInMemoryConformanceStore>;
+public sealed class InMemoryAggregateConformanceTests : AggregateConformanceTests<EfInMemoryConformanceStore>;
 public sealed class InMemorySliceConformanceTests : SliceConformanceTests<EfInMemoryConformanceStore>;
 public sealed class InMemoryConcurrencyConformanceTests : ConcurrencyConformanceTests<EfInMemoryConformanceStore>;
 public sealed class InMemoryWriteRoutingConformanceTests : WriteRoutingConformanceTests<EfInMemoryConformanceStore>;
@@ -30,6 +31,7 @@ public sealed class SqliteQueryConformanceTests : QueryConformanceTests<EfSqlite
 public sealed class SqliteQueryExpressionConformanceTests : QueryExpressionConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteSpecificationConformanceTests : SpecificationConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteWindowConformanceTests : WindowConformanceTests<EfSqliteConformanceStore>;
+public sealed class SqliteAggregateConformanceTests : AggregateConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteSliceConformanceTests : SliceConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteConcurrencyConformanceTests : ConcurrencyConformanceTests<EfSqliteConformanceStore>;
 public sealed class SqliteConcurrencyAtomicityConformanceTests : ConcurrencyAtomicityConformanceTests<EfSqliteConformanceStore>;

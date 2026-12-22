@@ -25,6 +25,7 @@ Paged<Product> page = await unitOfWork.Products.GetAllPagedAsync(
 long count = await unitOfWork.Products.CountAsync(p => p.IsActive);
 bool exists = await unitOfWork.Products.ExistsByIdAsync(id);
 decimal top = await unitOfWork.Products.MaxAsync(p => p.Price);
+decimal stock = await unitOfWork.Products.SumAsync(p => p.Price * p.Quantity);
 ```
 
 | You want | Use |
@@ -36,7 +37,8 @@ decimal top = await unitOfWork.Products.MaxAsync(p => p.Price);
 | A page and the total | [`GetAllPaged`](#paged-queries) |
 | A page and "is there more?" | [`GetSlice`](#pages-without-a-count) |
 | An endless feed, or a walk through rows that others are adding to | [`GetSliceAfter`](#keyset-paging) |
-| A number | `Count`, `Any`, `ExistsById`, `Max`, `Min` |
+| A number | `Count`, `Any`, `ExistsById`, `Max`, `Min`, `Sum`, `Average` |
+| A number per group | [`CountBy`, `SumBy`](#grouped-counts-and-sums) |
 
 Every read has an async version. Soft-deleted entities are left out unless you pass `new ReadOptions { IncludeDeleted = true }`; see [Soft Delete](soft-delete.md#reading-deleted-entities).
 
@@ -174,7 +176,30 @@ decimal top = await unitOfWork.Products.MaxAsync(p => p.Price, spec => spec.Wher
 DateTime? lastOrder = await unitOfWork.Orders.MaxAsync(o => (DateTime?)o.CreatedAt, spec => spec.Where(o => o.CustomerId == customerId));
 ```
 
-`Count` returns a `long`. For `Max` and `Min`, the selector comes first, then an optional specification. Select a nullable value, as for `lastOrder`, when there may be no matches: a non-nullable one [throws on an empty set](#aggregates). `Sum` and `Average` are not part of the contract yet.
+`Count` returns a `long`. For `Max` and `Min`, the selector comes first, then an optional specification. Select a nullable value, as for `lastOrder`, when there may be no matches: a non-nullable one [throws on an empty set](#aggregates).
+
+`Sum` and `Average` take a numeric selector the same way, with one overload per numeric type, as in LINQ: `int`, `long`, `float`, `double`, `decimal` and their nullable forms.
+
+```csharp
+decimal total = await unitOfWork.Orders.SumAsync(o => o.Total, spec => spec.Where(o => o.CustomerId == customerId));
+double? rating = await unitOfWork.Reviews.AverageAsync(r => (double?)r.Rating, spec => spec.Where(r => r.ProductId == id));
+```
+
+`Sum` returns the selector's type and returns 0 for no matches. The average of `int` or `long` values is a `double`. Select a nullable value for `Average`, as for `rating`, when there may be no matches. See [Aggregates](#aggregates) for nulls and overflow.
+
+### Grouped counts and sums
+
+`CountBy` and `SumBy` run one `GROUP BY` query and return one `Group<TKey, TValue>` (`RapidRepo.Dtos`) per key:
+
+```csharp
+IReadOnlyList<Group<OrderStatus, long>> perStatus =
+    await unitOfWork.Orders.CountByAsync(o => o.Status, spec => spec.Where(o => o.CreatedAt >= from));
+
+IReadOnlyList<Group<int, decimal>> revenuePerCustomer =
+    await unitOfWork.Orders.SumByAsync(o => o.CustomerId, o => o.Total);
+```
+
+The groups come in no particular order; sort them in memory if you need an order. Entities whose key is `null` form one group, and keys that no entity has don't appear. For anything wider than a count or a sum per key, use the provider's own query API, such as `Query()` in EF Core.
 
 ---
 
@@ -283,7 +308,7 @@ Name the parameter (`GetAll(condition: a => a.All())`), type the lambda (`(Speci
 
 ### Distinct
 
-SQL `DISTINCT` can't order by columns outside the projection, so a distinct specification has no order or window (`NotSupportedException`), and the paged reads reject it. `Count` counts entities, not values, so it throws for a distinct specification too: read the values and count them.
+SQL `DISTINCT` can't order by columns outside the projection, so a distinct specification has no order or window (`NotSupportedException`), and the paged reads reject it. `Count`, `Sum`, `Average`, `CountBy` and `SumBy` aggregate entities, not values, so they throw for a distinct specification too: read the values and aggregate them.
 
 ### Projections
 
@@ -293,7 +318,10 @@ SQL `DISTINCT` can't order by columns outside the projection, so a distinct spec
 
 ### Aggregates
 
-- As in LINQ, `Max` and `Min` over an empty set throw `InvalidOperationException` for a non-nullable value, and return `null` for a nullable one.
+- As in LINQ, `Max`, `Min` and `Average` over an empty set throw `InvalidOperationException` for a non-nullable value, and return `null` for a nullable one.
+- As in LINQ, `Sum` over an empty set is 0, also for a nullable selector, and `Sum`, `Average` and `SumBy` skip `null` values.
+- `Sum` and `SumBy` return the selector's type, so an `int` or `long` sum can overflow. Like LINQ and the database, it then throws, rather than wrapping around. To avoid it, cast in the selector: `Sum(o => (long)o.Quantity)`.
+- Soft-deleted entities are left out unless `IncludeDeleted` is set, and the [tenant filter](multi-tenancy.md) applies, as for every other read.
 - The specification's window applies, and its order only decides which entities the window holds; without a window, the order is ignored. Its projection is not used.
 
 ### Offset paging while data changes

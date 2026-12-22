@@ -145,4 +145,19 @@ public static class SpecificationEvaluator
                 "Count counts entities, not distinct values. Read the distinct values with GetAll and " +
                 "count them.")
             : specification;
+
+    /// <summary>
+    /// Rejects a distinct specification for an aggregate over entities, such as <c>Sum</c> or <c>CountBy</c>.
+    /// </summary>
+    /// <typeparam name="TEntity">The type of the entity.</typeparam>
+    /// <param name="specification">The specification.</param>
+    /// <param name="aggregate">The name of the aggregate, for the error message, such as <c>"Sum"</c>.</param>
+    /// <returns><paramref name="specification"/>.</returns>
+    /// <exception cref="NotSupportedException"><paramref name="specification"/> is distinct.</exception>
+    public static Specification<TEntity>? EnsureAggregatable<TEntity>(Specification<TEntity>? specification, string aggregate) =>
+        specification is { IsDistinctProjection: true }
+            ? throw new NotSupportedException(
+                $"{aggregate} aggregates entities, not distinct values. Read the distinct values with GetAll and " +
+                "aggregate them.")
+            : specification;
 }

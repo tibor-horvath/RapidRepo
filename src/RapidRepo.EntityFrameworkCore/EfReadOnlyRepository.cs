@@ -18,7 +18,7 @@ namespace RapidRepo.EntityFrameworkCore;
 /// <typeparam name="TEntity">The type of the entity managed by the repository.</typeparam>
 /// <typeparam name="TId">The type of the entity's identifier.</typeparam>
 /// <param name="dbContext">The <see cref="DbContext"/> used for data access operations.</param>
-public abstract class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext)
+public abstract partial class EfReadOnlyRepository<TEntity, TId>(DbContext dbContext)
     : ReadOnlyRepositoryBase<TEntity, TId>, IEfReadOnlyRepository<TEntity, TId>
     where TEntity : BaseEntity<TId>
     where TId : notnull

@@ -58,6 +58,9 @@ public partial interface IReadOnlyRepository<TEntity, in TKey>
     // The members are split by area into partial files:
     // IReadOnlyRepository.ById.cs          ExistsById, GetById, GetByIds
     // IReadOnlyRepository.Aggregates.cs    Any, Count, Max, Min
+    // IReadOnlyRepository.Sum.cs           Sum, one overload per numeric type
+    // IReadOnlyRepository.Average.cs       Average, one overload per numeric type
+    // IReadOnlyRepository.Grouped.cs       CountBy, SumBy
     // IReadOnlyRepository.FirstOrSingle.cs GetFirstOrDefault, GetFirst, GetSingleOrDefault, GetSingle
     // IReadOnlyRepository.GetAll.cs        GetAll
     // IReadOnlyRepository.Paging.cs        GetAllPaged, GetSlice, GetSliceAfter

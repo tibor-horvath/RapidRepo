@@ -14,6 +14,7 @@ public sealed class QueryConformanceTests : QueryConformanceTests<InMemoryConfor
 public sealed class QueryExpressionConformanceTests : QueryExpressionConformanceTests<InMemoryConformanceStore>;
 public sealed class SpecificationConformanceTests : SpecificationConformanceTests<InMemoryConformanceStore>;
 public sealed class WindowConformanceTests : WindowConformanceTests<InMemoryConformanceStore>;
+public sealed class AggregateConformanceTests : AggregateConformanceTests<InMemoryConformanceStore>;
 public sealed class SliceConformanceTests : SliceConformanceTests<InMemoryConformanceStore>;
 public sealed class ConcurrencyConformanceTests : ConcurrencyConformanceTests<InMemoryConformanceStore>;
 public sealed class ConcurrencyAtomicityConformanceTests : ConcurrencyAtomicityConformanceTests<InMemoryConformanceStore>;

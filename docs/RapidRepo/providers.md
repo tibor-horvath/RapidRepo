@@ -43,7 +43,9 @@ A change-tracking provider starts tracking the entity in `StageDeletionChange` b
 
 ### Reads
 
-Derive from `ReadOnlyRepositoryBase<TEntity, TKey>` and implement its specification reads and aggregates: `Any`, `Count`, `Max`, `Min`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)` and `GetAll`, each sync and async, and the reads that return items also for a `Specification<TEntity, TResult>` projection. That's 28 members. The base builds every other read on them:
+Derive from `ReadOnlyRepositoryBase<TEntity, TKey>` and implement its specification reads and aggregates: `Any`, `Count`, `Max`, `Min`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)` and `GetAll`, each sync and async, and the reads that return items also for a `Specification<TEntity, TResult>` projection. That's 28 members. The base builds every other read on them.
+
+The numeric and grouped aggregates, `Sum`, `Average`, `CountBy` and `SumBy`, are optional: their specification forms are `virtual` on the base and throw `NotSupportedException` until you override them, so a provider written before they were added keeps compiling. They also have default implementations on `IReadOnlyRepository<TEntity, TKey>`, for a repository that implements the interface without the base. Override the specification forms, sync and async, for each numeric type (`int`, `long`, `float`, `double`, `decimal` and their nullable forms); the builder forms forward to them. `AggregateConformanceTests` checks them.
 
 | Overloads | Forward to | Overridable |
 |---|---|---|
@@ -62,6 +64,7 @@ Ordering, windows, tracking, `ReadOptions` and query translation stay in your sp
 - Single reads, `Any`, `Count`, `Max` and `Min` use the specification's order only to place its window. A windowed specification without an order reads by `Paging.DefaultOrder<TEntity, TKey>()`.
 - `Count` returns a `long` and throws `NotSupportedException` for a distinct projection; call `SpecificationEvaluator.EnsureCountable`.
 - `Max` and `Min` follow LINQ on an empty set: `InvalidOperationException` for a non-nullable value, `null` for a nullable one.
+- `Sum`, `Average`, `CountBy` and `SumBy` use the specification's order only to place its window, like `Count`, and throw `NotSupportedException` for a distinct projection; call `SpecificationEvaluator.EnsureAggregatable`. `Sum` follows LINQ: 0 for an empty set, `null` values skipped, the selector's type, and an exception on overflow. `Average` follows the `Max` rule on an empty set. `CountBy` and `SumBy` return one `Group<TKey, TValue>` per key, with `null` keys in one group.
 - Translate `Expression<Func<TEntity, bool>>` conditions for your store. Throw `NotSupportedException` for expressions you cannot translate; never fall back to filtering on the client. Every provider must support at least the conditions below; `QueryExpressionConformanceTests` checks them.
 - Run selectors in the store when you can. A provider that cannot translate them may load the matching rows and apply the compiled selector in memory: the result is the same, only more columns are read. Filtering, sorting and paging must still happen in the store.
 - Translate `SortOrder<TEntity>.Keys` into your ordering. Each key is a direct access to a property holding a single value; throw `NotSupportedException` for anything else you cannot translate.
@@ -186,7 +189,7 @@ The generated code calls only `GetRepository` and `ResolveRepository` on `UnitOf
 
 ## Conformance suite
 
-`RapidRepo.Testing.Conformance` (in this repository; not published) holds provider-neutral xUnit tests for the contract: CRUD, staged changes, soft delete and restore, audit stamping, optimistic concurrency, transactions, querying, and the condition expressions every provider must translate. To run them against a provider:
+`RapidRepo.Testing.Conformance` (in this repository; not published) holds provider-neutral xUnit tests for the contract: CRUD, staged changes, soft delete and restore, audit stamping, optimistic concurrency, transactions, querying, aggregates, and the condition expressions every provider must translate. To run them against a provider:
 
 1. Implement `IConformanceStore`: a parameterless constructor that creates an empty store holding the conformance entities `Widget`, `Note` and `Ticket`, with soft-deleted `Note`s excluded from reads and `Ticket.Version` checked on update and delete; and `OpenSession(TimeProvider clock, ICurrentUserProvider<Guid>? currentUserProvider = null)`.
 2. Implement `IConformanceSession`: a unit of work whose default user is `ConformanceDefaults.DefaultUser` and which stamps with `clock`, plus `Repository<TEntity, TKey>()` returning repositories that stage changes in it. Pass `currentUserProvider` to the `UnitOfWorkBase` constructor, which resolves the audit user. The audit tests check that order: explicit user, then the provider, then the default user.
