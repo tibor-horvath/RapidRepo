@@ -6,10 +6,12 @@ using RapidRepo.Concurrency;
 using RapidRepo.Entities;
 using RapidRepo.Entities.Interfaces;
 using RapidRepo.EntityFrameworkCore.Internal;
+using RapidRepo.Internal;
 using RapidRepo.Repositories.Interfaces;
 using RapidRepo.UnitOfWork;
 using System.Data;
 using System.Data.Common;
+using System.Runtime.CompilerServices;
 
 namespace RapidRepo.EntityFrameworkCore;
 
@@ -34,9 +36,25 @@ public abstract class EfUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>
 
     /// <summary>Creates a unit of work that commits the changes tracked by <paramref name="dbContext"/>.</summary>
     /// <param name="dbContext">The context whose changes this unit of work commits.</param>
+    /// <param name="dependencies">
+    /// The default audit user, the clock, the current-user provider and the services custom repositories are
+    /// resolved from. <c>AddRapidRepo</c> registers them, so the unit of work takes them as a constructor parameter.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="dbContext"/> or <paramref name="dependencies"/> is <see langword="null"/>.</exception>
+    protected EfUnitOfWork(DbContext dbContext, UnitOfWorkDependencies<TUserKey> dependencies)
+        : base(dependencies)
+    {
+        DbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+    }
+
+    /// <summary>Creates a unit of work that commits the changes tracked by <paramref name="dbContext"/>.</summary>
+    /// <param name="dbContext">The context whose changes this unit of work commits.</param>
     /// <param name="defaultUserKey">The user recorded in audit fields when a commit names none.</param>
+    // Wins over the dependencies constructor when both apply, as for base(db, default), which kept choosing this one.
+    [OverloadResolutionPriority(1)]
+    [Obsolete(ObsoleteConstructorMessage)]
     protected EfUnitOfWork(DbContext dbContext, TUserKey defaultUserKey)
-        : this(dbContext, defaultUserKey, serviceProvider: null, timeProvider: null)
+        : this(dbContext, defaultUserKey, serviceProvider: null, timeProvider: null, currentUserProvider: null)
     {
     }
 
@@ -44,8 +62,9 @@ public abstract class EfUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>
     /// <param name="dbContext">The context whose changes this unit of work commits.</param>
     /// <param name="defaultUserKey">The user recorded in audit fields when a commit names none.</param>
     /// <param name="serviceProvider">The service provider custom repositories are resolved from.</param>
+    [Obsolete(ObsoleteConstructorMessage)]
     protected EfUnitOfWork(DbContext dbContext, TUserKey defaultUserKey, IServiceProvider serviceProvider)
-        : this(dbContext, defaultUserKey, serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider)), timeProvider: null)
+        : this(dbContext, defaultUserKey, serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider)), timeProvider: null, currentUserProvider: null)
     {
     }
 
@@ -53,6 +72,7 @@ public abstract class EfUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>
     /// <param name="defaultUserKey">The user recorded in audit fields when a commit names none.</param>
     /// <param name="serviceProvider">The service provider custom repositories are resolved from, if any.</param>
     /// <param name="timeProvider">The clock for audit timestamps, or <see langword="null"/> for the system clock.</param>
+    [Obsolete(ObsoleteConstructorMessage)]
     protected EfUnitOfWork(
         DbContext dbContext,
         TUserKey defaultUserKey,
@@ -70,15 +90,15 @@ public abstract class EfUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>
     /// Supplies the audit user when a commit names none, or <see langword="null"/> to resolve one from
     /// <paramref name="serviceProvider"/>, if any.
     /// </param>
+    [Obsolete(ObsoleteConstructorMessage)]
     protected EfUnitOfWork(
         DbContext dbContext,
         TUserKey defaultUserKey,
         IServiceProvider? serviceProvider,
         TimeProvider? timeProvider,
         ICurrentUserProvider<TUserKey>? currentUserProvider)
-        : base(defaultUserKey, serviceProvider, timeProvider, currentUserProvider)
+        : this(dbContext, UnitOfWorkArguments.ToDependencies(defaultUserKey, serviceProvider, timeProvider, currentUserProvider))
     {
-        DbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
     }
 
     /// <summary>Gets the <see cref="Microsoft.EntityFrameworkCore.DbContext"/> whose changes this unit of work commits.</summary>
@@ -231,6 +251,11 @@ public abstract class EfUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>
             },
             cancellationToken);
     }
+
+    private const string ObsoleteConstructorMessage =
+        "Pass a UnitOfWorkDependencies<TUserKey> instead: AddRapidRepo registers one, so the unit of work can take it " +
+        "as a constructor parameter, for example (TContext db, UnitOfWorkDependencies<TUserKey> dependencies) : " +
+        "base(db, dependencies). This constructor is removed in 11.0.";
 
     /// <summary>
     /// Refuses to join <paramref name="openTransaction"/> when it runs at an isolation level weaker than the one

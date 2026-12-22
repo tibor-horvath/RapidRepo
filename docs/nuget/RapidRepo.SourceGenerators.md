@@ -26,8 +26,8 @@ Reference the generator as an analyzer:
 [GenerateUnitOfWork(typeof(AppDbContext))]
 public partial class AppUnitOfWork : EfUnitOfWork<Guid>, IAppUnitOfWork
 {
-    public AppUnitOfWork(AppDbContext db, IServiceProvider sp)
-        : base(db, Guid.Empty, sp) { }
+    public AppUnitOfWork(AppDbContext db, UnitOfWorkDependencies<Guid> dependencies)
+        : base(db, dependencies) { }
 }
 
 public interface IAppUnitOfWork : IUnitOfWork<Guid>, IAppUnitOfWorkRepositories

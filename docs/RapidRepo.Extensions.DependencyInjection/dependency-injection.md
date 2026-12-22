@@ -215,6 +215,17 @@ This is equivalent to the two-type form above. Startup throws in the following c
 
 Call `UseUnitOfWork` once per unit of work interface type. Registering the same interface twice — whether via the same overload or by mixing both overloads — throws `InvalidOperationException`.
 
+### Unit-of-work dependencies
+
+A call that registers anything also registers `UnitOfWorkDependencies<TUserKey>`, for every user key type, with `Lifetime`. A unit of work takes it as a constructor parameter and passes it to its base:
+
+```csharp
+public partial class AppUnitOfWork(AppDbContext db, UnitOfWorkDependencies<Guid> dependencies)
+    : EfUnitOfWork<Guid>(db, dependencies), IAppUnitOfWork;
+```
+
+It is built from the scope's services: a registered `TimeProvider`, the current-user provider and `RequireCurrentUser` below, and the services custom repositories are resolved from. A registration the application already made for `UnitOfWorkDependencies<>` takes precedence.
+
 ---
 
 ## Current user
@@ -242,9 +253,9 @@ options.UseCurrentUser<Guid>(sp =>
 - Configure one provider per user key type; a second `UseCurrentUserProvider` or `UseCurrentUser` for the same type throws `InvalidOperationException`.
 - A registration the application already made for `ICurrentUserProvider<TUserKey>` takes precedence.
 
-Set `RequireCurrentUser = true` to make a commit with no user throw, instead of stamping the default user key, when it would stamp a user field. It registers `CurrentUserOptions`, which the unit of work reads from the service provider passed to its constructor.
+Set `RequireCurrentUser = true` to make a commit with no user throw, instead of stamping the default user key, when it would stamp a user field. It registers `CurrentUserOptions`, which the unit of work reads through its `UnitOfWorkDependencies<TUserKey>`.
 
-> **The unit of work must take an `IServiceProvider`.** Both the current-user provider and `RequireCurrentUser` reach the unit of work through the `IServiceProvider` passed to its base constructor, for example `EfUnitOfWork<Guid>(db, Guid.Empty, serviceProvider)`. A unit of work constructed without one ignores these settings without an error, and stamps the default user key.
+> **The unit of work must take the registered `UnitOfWorkDependencies<TUserKey>`.** Both the current-user provider and `RequireCurrentUser` reach the unit of work through them; see [Unit-of-work dependencies](#unit-of-work-dependencies). A unit of work that creates its own with `new UnitOfWorkDependencies<Guid>()` ignores these settings without an error, and stamps the default user key.
 
 ---
 
@@ -273,7 +284,7 @@ Without a tenant provider, `AddRapidRepo` registers none of these, and nothing r
 
 ## Lifetime
 
-The default `ServiceLifetime.Scoped` matches the lifetime of the data access resources repositories depend on, such as an EF Core `DbContext` in ASP.NET Core. Changing to `Transient` is safe but allocates more. `Singleton` causes captive-dependency issues: by default a warning is written to `Trace`; set `ThrowOnSingletonMisuse = true` to throw instead.
+The default `ServiceLifetime.Scoped` matches the lifetime of the data access resources repositories depend on, such as an EF Core `DbContext` in ASP.NET Core. Changing to `Transient` is safe but allocates more. `Singleton` causes captive-dependency issues: by default a [warning](#warnings) is raised; set `ThrowOnSingletonMisuse = true` to throw instead.
 
 ```csharp
 options.Lifetime = ServiceLifetime.Transient;
@@ -297,9 +308,20 @@ A provider implements `IRapidRepoProvider` and is configured through an extensio
 
 `AddRapidRepo` scans, filters, checks for ambiguity, and registers the scanned repositories and units of work. It then hands the provider a `RapidRepoRegistrationContext`, which holds what was registered and how the call was configured, so the provider can add its own registrations. Configure one provider per call; use a separate `AddRapidRepo` call per provider or data source.
 
-A call that registers repositories or units of work without a provider writes a warning to `Trace`: nothing then registers the data source they depend on, so unless the application registers it itself they fail on first resolve.
+A call that registers repositories or units of work without a provider raises a [warning](#warnings): nothing then registers the data source they depend on, so unless the application registers it itself they fail on first resolve.
 
 To write a provider, see [Writing a provider](../RapidRepo/providers.md).
+
+---
+
+## Warnings
+
+`AddRapidRepo` raises a warning, rather than an error, for a configuration that works but is likely a mistake: a `Singleton` lifetime, and repositories or units of work without a provider. Each warning is:
+
+- written to `Trace` at once, for applications without logging, and
+- logged through `ILogger` when the host starts, at `Warning` level under the category `RapidRepo`, when an `ILoggerFactory` is registered, as it is in every ASP.NET Core application.
+
+A configuration without warnings registers nothing for them.
 
 ---
 

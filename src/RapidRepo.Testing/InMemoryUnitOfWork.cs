@@ -1,4 +1,5 @@
 ﻿using RapidRepo.Auditing;
+using RapidRepo.Internal;
 using RapidRepo.Repositories.Interfaces;
 using RapidRepo.Tenancy;
 using RapidRepo.Testing.Internal;
@@ -55,7 +56,7 @@ public class InMemoryUnitOfWork<TUserKey> : UnitOfWorkBase<TUserKey>, IDisposabl
         IServiceProvider? serviceProvider = null,
         TimeProvider? timeProvider = null,
         ICurrentUserProvider<TUserKey>? currentUserProvider = null)
-        : base(defaultUserKey, serviceProvider, timeProvider, currentUserProvider)
+        : base(UnitOfWorkArguments.ToDependencies(defaultUserKey, serviceProvider, timeProvider, currentUserProvider))
     {
         ArgumentNullException.ThrowIfNull(store);
         Session = new InMemorySession(store, timeProvider ?? TimeProvider.System, RequireReadTenant);

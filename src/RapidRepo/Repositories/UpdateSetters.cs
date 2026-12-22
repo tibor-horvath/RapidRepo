@@ -1,4 +1,5 @@
 using RapidRepo.Entities;
+using RapidRepo.Internal;
 using RapidRepo.UnitOfWork;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -100,19 +101,8 @@ public sealed class UpdateSetters<TEntity>
     }
 
     /// <summary>Whether <paramref name="property"/> is the <c>Id</c> of <see cref="BaseEntity{TKey}"/>.</summary>
-    private static bool IsKey(PropertyInfo property)
-    {
-        if (property.Name != nameof(BaseEntity<int>.Id))
-            return false;
-
-        for (var type = typeof(TEntity); type is not null; type = type.BaseType)
-        {
-            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(BaseEntity<>))
-                return true;
-        }
-
-        return false;
-    }
+    private static bool IsKey(PropertyInfo property) =>
+        property.Name == nameof(BaseEntity<int>.Id) && EntityTypes.IsEntity(typeof(TEntity));
 
     private static PropertyInfo GetProperty(LambdaExpression property)
     {

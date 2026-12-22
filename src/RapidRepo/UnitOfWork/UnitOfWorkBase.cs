@@ -2,11 +2,13 @@ using RapidRepo.Auditing;
 using RapidRepo.Concurrency;
 using RapidRepo.Entities;
 using RapidRepo.Entities.Interfaces;
+using RapidRepo.Internal;
 using RapidRepo.Repositories;
 using RapidRepo.Repositories.Interfaces;
 using RapidRepo.Tenancy;
 using System.Data;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 
 namespace RapidRepo.UnitOfWork;
 
@@ -24,9 +26,35 @@ namespace RapidRepo.UnitOfWork;
 public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
     where TUserKey : struct
 {
-    private readonly IServiceProvider? _serviceProvider;
+    private readonly UnitOfWorkDependencies<TUserKey> _dependencies;
     private readonly AuditUserResolver<TUserKey> _auditUser;
     private readonly BulkWritePlanner<TUserKey> _bulkWrites;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UnitOfWorkBase{TUserKey}"/> class.
+    /// </summary>
+    /// <param name="dependencies">
+    /// The default audit user, the clock, the current-user provider and the services the unit of work resolves
+    /// custom repositories and tenant providers from. <c>AddRapidRepo</c> registers them, so a unit of work takes
+    /// them as a constructor parameter.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="dependencies"/> is <see langword="null"/>.</exception>
+    protected UnitOfWorkBase(UnitOfWorkDependencies<TUserKey> dependencies)
+    {
+        ArgumentNullException.ThrowIfNull(dependencies);
+
+        _dependencies = dependencies;
+        _auditUser = new AuditUserResolver<TUserKey>(dependencies);
+
+        // Strict mode is checked where a user field is stamped, so a commit that stamps none never needs a user.
+        // Through the virtual RequireCurrentUser, so a derived unit of work's override applies.
+        Auditor = new AuditStamper<TUserKey>(
+            dependencies.DefaultUserKey,
+            dependencies.TimeProvider,
+            onMissingUser: () => RequireCurrentUser ? _auditUser.MissingUserException() : null);
+
+        _bulkWrites = new BulkWritePlanner<TUserKey>(Auditor, CreateTenantGuard);
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UnitOfWorkBase{TUserKey}"/> class.
@@ -38,8 +66,11 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
     /// <see cref="CurrentUserOptions"/> registered in it are used too.
     /// </param>
     /// <param name="timeProvider">The clock for audit timestamps, or <see langword="null"/> for <see cref="TimeProvider.System"/>.</param>
+    // Wins over the dependencies constructor when both apply, as for base(default), which kept choosing this one.
+    [OverloadResolutionPriority(1)]
+    [Obsolete(ObsoleteConstructorMessage)]
     protected UnitOfWorkBase(TUserKey defaultUserKey, IServiceProvider? serviceProvider = null, TimeProvider? timeProvider = null)
-        : this(defaultUserKey, serviceProvider, timeProvider, currentUserProvider: null)
+        : this(UnitOfWorkArguments.ToDependencies(defaultUserKey, serviceProvider, timeProvider, currentUserProvider: null))
     {
     }
 
@@ -57,20 +88,14 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
     /// Supplies the audit user when a commit names none, or <see langword="null"/> to resolve one from
     /// <paramref name="serviceProvider"/>, if any.
     /// </param>
+    [Obsolete(ObsoleteConstructorMessage)]
     protected UnitOfWorkBase(
         TUserKey defaultUserKey,
         IServiceProvider? serviceProvider,
         TimeProvider? timeProvider,
         ICurrentUserProvider<TUserKey>? currentUserProvider)
+        : this(UnitOfWorkArguments.ToDependencies(defaultUserKey, serviceProvider, timeProvider, currentUserProvider))
     {
-        _serviceProvider = serviceProvider;
-        Auditor = new AuditStamper<TUserKey>(defaultUserKey, timeProvider);
-        _auditUser = new AuditUserResolver<TUserKey>(serviceProvider, currentUserProvider);
-        _bulkWrites = new BulkWritePlanner<TUserKey>(Auditor, CreateTenantGuard);
-
-        // Strict mode is checked where a user field is stamped, so a commit that stamps none never needs a user.
-        // Through the virtual RequireCurrentUser, so a derived unit of work's override applies.
-        Auditor.OnMissingUser = () => RequireCurrentUser ? _auditUser.MissingUserException() : null;
     }
 
     /// <summary>
@@ -80,7 +105,7 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
 
     /// <summary>
     /// Gets the provider asked for the audit user when a commit names none, or <see langword="null"/> when there
-    /// is none. It is the one passed to the constructor, otherwise the one registered in the service provider.
+    /// is none: <see cref="UnitOfWorkDependencies{TUserKey}.CurrentUserProvider"/>.
     /// </summary>
     protected ICurrentUserProvider<TUserKey>? CurrentUserProvider => _auditUser.CurrentUserProvider;
 
@@ -88,7 +113,7 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
     /// Gets a value indicating whether a commit without a user throws instead of stamping the default user key into
     /// a user field (<c>CreatedBy</c>, <c>ModifiedBy</c>, <c>DeletedBy</c>). A commit that stamps no user field,
     /// for example one that changes only entities without user audit fields, does not need a user. By default it
-    /// comes from <see cref="CurrentUserOptions"/> in the service provider, and is <see langword="false"/> without one.
+    /// comes from <see cref="UnitOfWorkDependencies{TUserKey}.CurrentUserOptions"/>.
     /// </summary>
     protected virtual bool RequireCurrentUser => _auditUser.RequireCurrentUser;
 
@@ -298,9 +323,9 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
 
     /// <summary>
     /// Gets the current tenant for <paramref name="tenantKeyType"/>, when no tenant override is open. By default it
-    /// asks the <see cref="ICurrentTenantProvider{TTenantKey}"/> registered in the service provider passed to the
-    /// constructor. Providers override it to use their own source, for example the EF Core context, together with
-    /// <see cref="GetTenantSourceName"/>.
+    /// asks the <see cref="ICurrentTenantProvider{TTenantKey}"/> registered in
+    /// <see cref="UnitOfWorkDependencies{TUserKey}.Services"/>. Providers override it to use their own source, for
+    /// example the EF Core context, together with <see cref="GetTenantSourceName"/>.
     /// </summary>
     /// <remarks>
     /// Return the source's answer as it is: the caller applies the overrides and normalizes it.
@@ -312,7 +337,7 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
     protected virtual object? GetCurrentTenantId(Type tenantKeyType)
     {
         ArgumentNullException.ThrowIfNull(tenantKeyType);
-        return ServiceProviderTenantSource.GetCurrentTenantId(_serviceProvider, tenantKeyType);
+        return _dependencies.GetCurrentTenantId(tenantKeyType);
     }
 
     /// <summary>
@@ -340,23 +365,24 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
         => CreateRepository<TEntity, TKey>();
 
     /// <summary>
-    /// Resolves a custom repository from the service provider passed to the constructor.
+    /// Resolves a custom repository from <see cref="UnitOfWorkDependencies{TUserKey}.Services"/>.
     /// </summary>
     /// <typeparam name="TRepo">The repository type, usually a custom repository interface.</typeparam>
     /// <returns>The repository.</returns>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when no service provider was passed to the constructor, or <typeparamref name="TRepo"/> is not registered.
+    /// Thrown when the unit of work has no services, or <typeparamref name="TRepo"/> is not registered.
     /// </exception>
     protected TRepo ResolveRepository<TRepo>() where TRepo : class
     {
-        if (_serviceProvider is null)
+        if (_dependencies.Services is not { } services)
         {
             throw new InvalidOperationException(
-                $"ResolveRepository<{typeof(TRepo).Name}>() requires an IServiceProvider. " +
-                "Pass IServiceProvider to the unit of work constructor.");
+                $"ResolveRepository<{typeof(TRepo).Name}>() requires an IServiceProvider. Pass the " +
+                $"{nameof(UnitOfWorkDependencies<TUserKey>)}<{typeof(TUserKey).Name}> registered by AddRapidRepo to the " +
+                "unit of work constructor, or create them with the container's IServiceProvider.");
         }
 
-        return (TRepo?)_serviceProvider.GetService(typeof(TRepo))
+        return (TRepo?)services.GetService(typeof(TRepo))
             ?? throw new InvalidOperationException(
                 $"No service of type '{typeof(TRepo).Name}' is registered.");
     }
@@ -399,24 +425,9 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
     /// The user making the changes, already resolved from the commit's argument and the current-user provider, or
     /// <see langword="null"/> for the default user.
     /// </param>
-    protected virtual void CommitCore(TUserKey? userId)
-    {
-        var expected = new List<(StagedChange Change, long Version)>();
-
-        try
-        {
-            EnforceTenantRules();
-            Stamp(GetStagedChanges(), userId, expected);
-            PersistStagedChanges();
-        }
-        catch (Exception exception)
-        {
-            if (OnCommitFailed(exception, expected) is { } replacement)
-                throw replacement;
-
-            throw;
-        }
-    }
+    protected virtual void CommitCore(TUserKey? userId) =>
+        // Synchronous all the way down: async: false makes the task complete before it is returned.
+        RunCommitSequenceAsync(userId, async: false, CancellationToken.None).GetAwaiter().GetResult();
 
     /// <summary>
     /// Asynchronously applies the commit rules to every staged change and persists them, in the order described on
@@ -428,24 +439,8 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
     /// </param>
     /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
     /// <returns>A task that represents the asynchronous operation.</returns>
-    protected virtual async Task CommitCoreAsync(TUserKey? userId, CancellationToken cancellationToken)
-    {
-        var expected = new List<(StagedChange Change, long Version)>();
-
-        try
-        {
-            await EnforceTenantRulesAsync(cancellationToken);
-            Stamp(GetStagedChanges(), userId, expected);
-            await PersistStagedChangesAsync(cancellationToken);
-        }
-        catch (Exception exception)
-        {
-            if (OnCommitFailed(exception, expected) is { } replacement)
-                throw replacement;
-
-            throw;
-        }
-    }
+    protected virtual Task CommitCoreAsync(TUserKey? userId, CancellationToken cancellationToken) =>
+        RunCommitSequenceAsync(userId, async: true, cancellationToken);
 
     /// <summary>
     /// Applies the tenant rules to the staged changes before anything is stamped or written: stamps the tenant of
@@ -522,6 +517,37 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
     protected virtual Exception? TranslateCommitFailure(Exception exception) => null;
 
     /// <summary>
+    /// The commit sequence of <see cref="CommitCore"/> and <see cref="CommitCoreAsync"/>. With
+    /// <paramref name="async"/> off it calls only the synchronous hooks, so the task it returns has completed.
+    /// </summary>
+    private async Task RunCommitSequenceAsync(TUserKey? userId, bool async, CancellationToken cancellationToken)
+    {
+        var expected = new List<(StagedChange Change, long Version)>();
+
+        try
+        {
+            if (async)
+                await EnforceTenantRulesAsync(cancellationToken);
+            else
+                EnforceTenantRules();
+
+            Stamp(GetStagedChanges(), userId, expected);
+
+            if (async)
+                await PersistStagedChangesAsync(cancellationToken);
+            else
+                PersistStagedChanges();
+        }
+        catch (Exception exception)
+        {
+            if (OnCommitFailed(exception, expected) is { } replacement)
+                throw replacement;
+
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Stamps audit fields on every change with one timestamp, then sets up the version check of every versioned
     /// one, recording each expected version so a failed commit can undo it.
     /// </summary>
@@ -575,6 +601,10 @@ public abstract class UnitOfWorkBase<TUserKey> : IUnitOfWork<TUserKey>
 
         return TranslateCommitFailure(exception);
     }
+
+    private const string ObsoleteConstructorMessage =
+        "Pass a UnitOfWorkDependencies<TUserKey> instead: AddRapidRepo registers one, so the unit of work can take it " +
+        "as a constructor parameter. This constructor is removed in 11.0.";
 
     private NotSupportedException CommitSequenceNotImplemented(string hook) => new(
         $"'{GetType().Name}' implements neither {nameof(CommitCore)} nor {hook}. A provider's unit of work " +

@@ -12,7 +12,10 @@ internal class TestUnitOfWork : EfUnitOfWork<Guid>
         TestDbContext dbContext,
         IEmployeeRepository employeeRepository,
         ICompanyRepository companies)
+        // Deliberately the obsolete constructor: base(db, default) must keep choosing it over the dependencies one.
+#pragma warning disable CS0618
         : base(dbContext, default)
+#pragma warning restore CS0618
     {
         Employees = employeeRepository;
         Companies = companies;

@@ -691,31 +691,22 @@ public abstract partial class ReadOnlyRepositoryBase<TEntity, TKey> : IReadOnlyR
         AggregateArguments.Build<TEntity, TSpecification>(build);
 
     /// <summary>
-    /// The criterion of an id read: the entity with identifier <paramref name="id"/>.
+    /// The criterion of an id read: the entity with identifier <paramref name="id"/>. Forwards to
+    /// <see cref="EntityCriteria{TEntity, TKey}.ById"/>.
     /// </summary>
     /// <param name="id">The identifier.</param>
     /// <returns>The criterion.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="id"/> is null.</exception>
-    protected static Expression<Func<TEntity, bool>> ById(TKey id)
-    {
-        ArgumentNullException.ThrowIfNull(id);
-
-        return e => id.Equals(e.Id);
-    }
+    protected static Expression<Func<TEntity, bool>> ById(TKey id) => EntityCriteria<TEntity, TKey>.ById(id);
 
     /// <summary>
-    /// The criterion of a multi-id read: the entities whose identifier is in <paramref name="ids"/>. A collection,
-    /// so that providers can translate it to <c>IN</c>.
+    /// The criterion of a multi-id read: the entities whose identifier is in <paramref name="ids"/>. Forwards to
+    /// <see cref="EntityCriteria{TEntity, TKey}.ByIds"/>.
     /// </summary>
     /// <param name="ids">The identifiers.</param>
     /// <returns>The criterion.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="ids"/> is null.</exception>
-    protected static Expression<Func<TEntity, bool>> ByIds(ICollection<TKey> ids)
-    {
-        ArgumentNullException.ThrowIfNull(ids);
-
-        return e => ids.Contains(e.Id);
-    }
+    protected static Expression<Func<TEntity, bool>> ByIds(ICollection<TKey> ids) => EntityCriteria<TEntity, TKey>.ByIds(ids);
 
     private static Specification<TEntity> WithId(TKey id) => new(ById(id));
 

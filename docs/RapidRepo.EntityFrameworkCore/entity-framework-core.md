@@ -95,19 +95,16 @@ public interface IAppUnitOfWork : IUnitOfWork<Guid>
     IProductRepository Products { get; }
 }
 
-public class AppUnitOfWork(AppDbContext db, IProductRepository products, IServiceProvider services)
-    : EfUnitOfWork<Guid>(db, Guid.Empty, services), IAppUnitOfWork
+public class AppUnitOfWork(AppDbContext db, IProductRepository products, UnitOfWorkDependencies<Guid> dependencies)
+    : EfUnitOfWork<Guid>(db, dependencies), IAppUnitOfWork
 {
     public IProductRepository Products { get; } = products;
 }
 ```
 
-| Constructor | Use when |
-|---|---|
-| `(DbContext, TUserKey defaultUserKey)` | Repositories are injected or come from `GetRepository`, and no current-user provider or `RequireCurrentUser` is configured: without a service provider, the unit of work cannot see them |
-| `(DbContext, TUserKey, IServiceProvider)` | The usual choice with DI: finds the current-user provider and `RequireCurrentUser`, and lets `ResolveRepository<TRepo>()` resolve custom repositories |
-| `(DbContext, TUserKey, IServiceProvider?, TimeProvider?)` | You also want to control the audit clock |
-| `(DbContext, TUserKey, IServiceProvider?, TimeProvider?, ICurrentUserProvider<TUserKey>?)` | You pass the [current-user provider](../RapidRepo/auditing.md#the-current-user) directly instead of through the service provider |
+The constructor takes the `DbContext` and a `UnitOfWorkDependencies<TUserKey>`: the default user key, the audit clock, the [current-user provider](../RapidRepo/auditing.md#the-current-user) with `RequireCurrentUser`, and the services `ResolveRepository<TRepo>()` resolves custom repositories from. `AddRapidRepo` registers it; see [Unit of Work — Implement the class](../RapidRepo/unit-of-work.md#implement-the-class) for its properties.
+
+The constructors that take these one by one, such as `(DbContext, TUserKey, IServiceProvider)`, are obsolete since 10.2 and removed in 11.0. They still work: replace `base(db, Guid.Empty, services)` with `base(db, dependencies)` and take `UnitOfWorkDependencies<Guid> dependencies` instead of the `IServiceProvider`.
 
 At commit, `EfUnitOfWork` reads each change from the change tracker, stamps the [audit fields](../RapidRepo/auditing.md#how-auditing-works), and calls `SaveChanges`. A soft delete or restore is recognised by comparing the original and current `DeletedAt`. `EfUnitOfWork` never disposes the `DbContext`; whoever created it does.
 

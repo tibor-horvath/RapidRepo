@@ -35,8 +35,8 @@ The generator itself needs no EF Core reference; it recognises a `DbContext` by 
 [GenerateUnitOfWork(typeof(AppDbContext))]
 public partial class AppUnitOfWork : EfUnitOfWork<Guid>, IAppUnitOfWork
 {
-    public AppUnitOfWork(AppDbContext db, IServiceProvider sp)
-        : base(db, Guid.Empty, sp) { }
+    public AppUnitOfWork(AppDbContext db, UnitOfWorkDependencies<Guid> dependencies)
+        : base(db, dependencies) { }
 }
 
 // IAppUnitOfWork.cs — slim interface that inherits the generated one
@@ -94,7 +94,7 @@ public interface IFuelEntryRepository : IRepository<FuelEntry, long>
 [GenerateUnitOfWork]
 public partial class AppUnitOfWork : EfUnitOfWork<Guid>, IAppUnitOfWork
 {
-    public AppUnitOfWork(AppDbContext db, IServiceProvider sp) : base(db, Guid.Empty, sp) { }
+    public AppUnitOfWork(AppDbContext db, UnitOfWorkDependencies<Guid> dependencies) : base(db, dependencies) { }
 }
 ```
 
@@ -198,7 +198,7 @@ If the custom repo extends `IReadOnlyRepository<,>` or `IWriteRepository<,>` ins
 
 ## DI registration
 
-Pass `IServiceProvider` to the base constructor so `ResolveRepository<>()` can resolve custom repo instances from the container:
+Pass the `UnitOfWorkDependencies<TUserKey>` that `AddRapidRepo` registers to the base constructor, so `ResolveRepository<>()` can resolve custom repo instances from the container:
 
 ```csharp
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -212,6 +212,6 @@ builder.Services.AddRapidRepo(options =>
 });
 ```
 
-Generic properties (`GetRepository<TEntity, TKey>()`) never touch the container; the provider creates the repository. Custom repo properties (`ResolveRepository<TRepo>()`) are resolved from the `IServiceProvider` passed to the constructor.
+Generic properties (`GetRepository<TEntity, TKey>()`) never touch the container; the provider creates the repository. Custom repo properties (`ResolveRepository<TRepo>()`) are resolved from the `Services` of the dependencies passed to the constructor.
 
 See [Dependency Injection](../RapidRepo.Extensions.DependencyInjection/dependency-injection.md) for the full `AddRapidRepo` reference.

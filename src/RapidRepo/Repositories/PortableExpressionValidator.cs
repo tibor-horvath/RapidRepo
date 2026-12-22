@@ -1,4 +1,4 @@
-using RapidRepo.Entities;
+using RapidRepo.Internal;
 using System.Collections;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -67,7 +67,7 @@ internal sealed class PortableExpressionValidator
         if (body is not MemberExpression { Member: PropertyInfo or FieldInfo } member || member.Expression != _lambda.Parameters[0])
             throw Reject(_lambda.Body, "is not a direct property access on the entity, such as e => e.Name");
 
-        if (IsNavigation(member.Type))
+        if (EntityTypes.IsNavigation(member.Type))
             throw Reject(member, "is a related entity, which a sort key cannot be; sort on one of its keys instead");
 
         // Numbers, strings, dates, enums, Guids and other single values: not an owned object or a collection.
@@ -139,7 +139,7 @@ internal sealed class PortableExpressionValidator
 
     private void CheckMember(MemberExpression member)
     {
-        if (!IsSelector && IsNavigation(member.Type))
+        if (!IsSelector && EntityTypes.IsNavigation(member.Type))
             throw Reject(member, "navigates to another entity, which a condition cannot do; filter on a key instead");
 
         // The entity itself is a member's target, never a value of its own in a condition.
@@ -345,11 +345,6 @@ internal sealed class PortableExpressionValidator
         or ExpressionType.Divide
         or ExpressionType.Modulo;
 
-    /// <summary>Whether <paramref name="type"/> is an entity, or a collection of entities.</summary>
-    private static bool IsNavigation(Type type) =>
-        EntityTypes.IsEntity(type)
-        || (type != typeof(string) && EntityTypes.ElementType(type) is { } element && EntityTypes.IsEntity(element));
-
     /// <summary>Finds the nodes of a lambda that read its parameters, directly or through a child.</summary>
     private sealed class EntityReads : ExpressionVisitor
     {
@@ -385,33 +380,5 @@ internal sealed class PortableExpressionValidator
             _found |= foundBefore;
             return node;
         }
-    }
-}
-
-/// <summary>Recognizes entity types: classes derived from <see cref="BaseEntity{TId}"/>.</summary>
-internal static class EntityTypes
-{
-    public static bool IsEntity(Type type)
-    {
-        for (var current = type; current is not null && current != typeof(object); current = current.BaseType)
-        {
-            if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(BaseEntity<>))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>The element type of a generic collection type, or <see langword="null"/> when it is not one.</summary>
-    public static Type? ElementType(Type type)
-    {
-        if (type.IsArray)
-            return type.GetElementType();
-
-        var enumerable = type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>)
-            ? type
-            : type.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>));
-
-        return enumerable?.GetGenericArguments()[0];
     }
 }

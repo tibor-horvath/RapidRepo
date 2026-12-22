@@ -273,7 +273,7 @@ public class CommitSequenceTests
         public override DateTimeOffset GetUtcNow() => new(Now);
     }
 
-    private abstract class TestUnitOfWork() : UnitOfWorkBase<Guid>(DefaultUser, serviceProvider: null, new FixedClock())
+    private abstract class TestUnitOfWork() : UnitOfWorkBase<Guid>(new UnitOfWorkDependencies<Guid> { DefaultUserKey = DefaultUser, TimeProvider = new FixedClock() })
     {
         protected override IRepository<TEntity, TKey> CreateRepository<TEntity, TKey>() =>
             throw new NotSupportedException();

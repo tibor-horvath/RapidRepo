@@ -1,3 +1,4 @@
+using RapidRepo.UnitOfWork;
 using System.Data;
 using System.Data.Common;
 using AwesomeAssertions;
@@ -240,10 +241,10 @@ public sealed class TransactionTests : IDisposable
         protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.Entity<Item>();
     }
 
-    private sealed class TestUnitOfWork(DbContext context) : EfUnitOfWork<Guid>(context, Guid.Empty);
+    private sealed class TestUnitOfWork(DbContext context) : EfUnitOfWork<Guid>(context, new UnitOfWorkDependencies<Guid>());
 
     /// <summary>Overrides the transaction hook, as a derived unit of work might to log or set up a session.</summary>
-    private sealed class RecordingUnitOfWork(DbContext context) : EfUnitOfWork<Guid>(context, Guid.Empty)
+    private sealed class RecordingUnitOfWork(DbContext context) : EfUnitOfWork<Guid>(context, new UnitOfWorkDependencies<Guid>())
     {
         public int BeginTransactionCalls { get; private set; }
 

@@ -1,5 +1,6 @@
 using RapidRepo.Auditing;
 using RapidRepo.Entities;
+using RapidRepo.Internal;
 using RapidRepo.Repositories;
 using RapidRepo.Repositories.Interfaces;
 using RapidRepo.Testing.Internal;

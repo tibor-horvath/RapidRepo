@@ -19,22 +19,36 @@ public interface IAppUnitOfWork : IUnitOfWork<Guid>
 
 ## Implement the class
 
-Derive from your provider's unit of work and pass the default user key, which is recorded when a commit names no user. With EF Core:
+Derive from your provider's unit of work and pass it the `UnitOfWorkDependencies<TUserKey>` that `AddRapidRepo` registers. With EF Core:
 
 ```csharp
 public class AppUnitOfWork : EfUnitOfWork<Guid>, IAppUnitOfWork
 {
     public IProductRepository Products { get; }
 
-    public AppUnitOfWork(AppDbContext dbContext, IProductRepository productRepository, IServiceProvider services)
-        : base(dbContext, Guid.Empty, services)
+    public AppUnitOfWork(AppDbContext dbContext, IProductRepository productRepository, UnitOfWorkDependencies<Guid> dependencies)
+        : base(dbContext, dependencies)
     {
         Products = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
     }
 }
 ```
 
-Pass the `IServiceProvider` so the unit of work can find the [current user](auditing.md#the-current-user) and the `RequireCurrentUser` setting registered in `AddRapidRepo`; without it, those settings are ignored. The repositories must share the unit of work's changes. With EF Core, that means they use the same `DbContext` instance, which is what a scoped DI registration gives you.
+The dependencies hold everything a unit of work needs besides its data source:
+
+| Property | Default |
+|---|---|
+| `DefaultUserKey` | `default(TUserKey)`. Recorded when a commit names no user |
+| `TimeProvider` | The one registered in the container, otherwise `TimeProvider.System`. The clock for audit times |
+| `CurrentUserProvider` | The [current-user provider](auditing.md#the-current-user) registered in `AddRapidRepo`, if any |
+| `CurrentUserOptions` | The `RequireCurrentUser` setting registered in `AddRapidRepo`, otherwise off |
+| `Services` | The container's services. `ResolveRepository<TRepo>()` and the default tenant source read them |
+
+Change one for your unit of work with a `with` expression, for example `base(dbContext, dependencies with { DefaultUserKey = SystemUserId })`. Without a container, create them with an object initializer: `new UnitOfWorkDependencies<Guid> { DefaultUserKey = SystemUserId }`.
+
+> Before 10.2, a unit of work passed the default user key and its `IServiceProvider` to the base: `base(dbContext, Guid.Empty, services)`. Those constructors still work but are obsolete, and 11.0 removes them.
+
+The repositories must share the unit of work's changes. With EF Core, that means they use the same `DbContext` instance, which is what a scoped DI registration gives you.
 
 ---
 
@@ -45,14 +59,14 @@ Instead of injecting each repository through the constructor, use the `GetReposi
 ```csharp
 public class AppUnitOfWork : EfUnitOfWork<Guid>
 {
-    public AppUnitOfWork(AppDbContext dbContext, IServiceProvider services) : base(dbContext, Guid.Empty, services) { }
+    public AppUnitOfWork(AppDbContext dbContext, UnitOfWorkDependencies<Guid> dependencies) : base(dbContext, dependencies) { }
 
     public IRepository<Employee, int> Employees => GetRepository<Employee, int>();
     public IRepository<Product, long> Products  => GetRepository<Product, long>();
 }
 ```
 
-`ResolveRepository<TRepo>()` does the same for custom repository interfaces, resolving them from the `IServiceProvider` passed to the constructor.
+`ResolveRepository<TRepo>()` does the same for custom repository interfaces, resolving them from the `Services` of the dependencies passed to the constructor.
 
 ---
 

@@ -276,7 +276,7 @@ public class BulkWritePlanTests
 
     /// <summary>A provider that records the plans it is given instead of running them.</summary>
     private sealed class RecordingUnitOfWork(bool requireCurrentUser = false)
-        : UnitOfWorkBase<Guid>(DefaultUser, serviceProvider: null, timeProvider: new Clock())
+        : UnitOfWorkBase<Guid>(new UnitOfWorkDependencies<Guid> { DefaultUserKey = DefaultUser, TimeProvider = new Clock() })
     {
         public static readonly Guid DefaultUser = Guid.NewGuid();
 
@@ -301,7 +301,7 @@ public class BulkWritePlanTests
         protected override IRepository<TEntity, TKey> CreateRepository<TEntity, TKey>() => throw new NotSupportedException();
     }
 
-    private sealed class ProviderWithoutBulkWrites() : UnitOfWorkBase<Guid>(Guid.Empty)
+    private sealed class ProviderWithoutBulkWrites() : UnitOfWorkBase<Guid>(new UnitOfWorkDependencies<Guid>())
     {
         protected override IRepository<TEntity, TKey> CreateRepository<TEntity, TKey>() => throw new NotSupportedException();
     }

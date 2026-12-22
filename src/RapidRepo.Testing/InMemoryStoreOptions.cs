@@ -1,4 +1,5 @@
 using RapidRepo.Entities;
+using RapidRepo.Internal;
 using RapidRepo.Testing.Internal;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -124,7 +125,7 @@ public sealed class InMemoryStoreOptions
         if (body is not MemberExpression { Member: PropertyInfo property } || ((MemberExpression)body).Expression != foreignKey.Parameters[0])
             throw new ArgumentException($"'{foreignKey}' is not a property of {typeof(TDependent).Name}.", nameof(foreignKey));
 
-        if (!TypeShape.IsEntity(typeof(TPrincipal)))
+        if (!EntityTypes.IsEntity(typeof(TPrincipal)))
             throw new ArgumentException($"'{typeof(TPrincipal).Name}' is not an entity.", nameof(foreignKey));
 
         var read = foreignKey.Compile();

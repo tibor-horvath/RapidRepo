@@ -4,6 +4,7 @@ using RapidRepo.Concurrency;
 using RapidRepo.Entities;
 using RapidRepo.Entities.Interfaces;
 using RapidRepo.Extensions;
+using RapidRepo.UnitOfWork;
 
 namespace RapidRepo.EntityFrameworkCore.Tests;
 
@@ -206,5 +207,5 @@ public class ConcurrencyTests
         protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.Entity<AttributedDocument>();
     }
 
-    private sealed class TestUow(DbContext context) : EfUnitOfWork<Guid>(context, Guid.Empty);
+    private sealed class TestUow(DbContext context) : EfUnitOfWork<Guid>(context, new UnitOfWorkDependencies<Guid>());
 }

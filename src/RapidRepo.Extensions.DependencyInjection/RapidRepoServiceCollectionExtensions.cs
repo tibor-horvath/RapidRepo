@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RapidRepo.Extensions.DependencyInjection;
 using RapidRepo.Extensions.DependencyInjection.Internal;
-using System.Diagnostics;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -44,7 +43,9 @@ public static class RapidRepoServiceCollectionExtensions
                 "Configure one in AddRapidRepo, for example UseEntityFrameworkCore<TContext>() from " +
                 "RapidRepo.EntityFrameworkCore.");
 
-        HandleSingletonWarning(options);
+        var registeredBefore = services.Count;
+
+        HandleSingletonWarning(services, options);
 
         IReadOnlyList<Type> rootInterfaces =
             [.. RepositoryScanner.CoreRootInterfaces.Concat(provider?.AdditionalRootInterfaces ?? []).Distinct()];
@@ -77,7 +78,7 @@ public static class RapidRepoServiceCollectionExtensions
         TenancyRegistrar.Register(services, options);
 
         if (provider is null)
-            WarnOnMissingProvider(candidates.Count, options.UnitOfWorkRegistrations.Count);
+            WarnOnMissingProvider(services, candidates.Count, options.UnitOfWorkRegistrations.Count);
 
         provider?.Register(services, new RapidRepoRegistrationContext(
             rootInterfaces,
@@ -86,6 +87,10 @@ public static class RapidRepoServiceCollectionExtensions
             options.Lifetime,
             options.RegisterAsSelf,
             options.RegisterGenericRepositories));
+
+        // Only when the call registered something, so an empty AddRapidRepo still registers nothing.
+        if (services.Count > registeredBefore)
+            UnitOfWorkRegistrar.RegisterDependencies(services, options.Lifetime);
 
         return services;
     }
@@ -101,7 +106,7 @@ public static class RapidRepoServiceCollectionExtensions
         return true;
     }
 
-    private static void HandleSingletonWarning(RapidRepoOptions options)
+    private static void HandleSingletonWarning(IServiceCollection services, RapidRepoOptions options)
     {
         if (options.Lifetime != ServiceLifetime.Singleton)
             return;
@@ -120,7 +125,7 @@ public static class RapidRepoServiceCollectionExtensions
         if (options.ThrowOnSingletonMisuse)
             throw new InvalidOperationException(message);
 
-        Warn(message);
+        RegistrationWarnings.Raise(services, message);
     }
 
     /// <summary>
@@ -134,11 +139,9 @@ public static class RapidRepoServiceCollectionExtensions
         "will fail on first resolve. Configure a provider in AddRapidRepo, for example UseEntityFrameworkCore() " +
         "or UseEntityFrameworkCore<TContext>() from RapidRepo.EntityFrameworkCore.";
 
-    private static void WarnOnMissingProvider(int repositoryCount, int unitOfWorkCount)
+    private static void WarnOnMissingProvider(IServiceCollection services, int repositoryCount, int unitOfWorkCount)
     {
         if (repositoryCount > 0 || unitOfWorkCount > 0)
-            Warn(MissingProviderMessage);
+            RegistrationWarnings.Raise(services, MissingProviderMessage);
     }
-
-    private static void Warn(string message) => Trace.TraceWarning($"[RapidRepo] {message}");
 }

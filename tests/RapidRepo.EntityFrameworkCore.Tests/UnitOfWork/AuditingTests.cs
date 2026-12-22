@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using RapidRepo.EntityFrameworkCore.Tests.Repositories.BaseRepository.TestData;
 using RapidRepo.EntityFrameworkCore.Tests.Repositories.TestData;
 using RapidRepo.Repositories;
+using RapidRepo.UnitOfWork;
 
 namespace RapidRepo.EntityFrameworkCore.Tests.UnitOfWork;
 
@@ -140,7 +141,7 @@ public class AuditingTests : IDisposable
     }
 
     private sealed class ClockedUnitOfWork(DbContext dbContext, TimeProvider clock)
-        : EfUnitOfWork<Guid>(dbContext, Guid.Empty, serviceProvider: null, timeProvider: clock);
+        : EfUnitOfWork<Guid>(dbContext, new UnitOfWorkDependencies<Guid> { TimeProvider = clock });
 
     private sealed class MutableTimeProvider(DateTime utcNow) : TimeProvider
     {

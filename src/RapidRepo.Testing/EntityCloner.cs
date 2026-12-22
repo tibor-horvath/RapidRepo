@@ -1,3 +1,4 @@
+using RapidRepo.Internal;
 using RapidRepo.Testing.Internal;
 using System.Collections;
 using System.Reflection;
@@ -121,7 +122,7 @@ public sealed class EntityCloner : IEntityCloner
     private static object CopyCollection(object collection, Type declaredType, Dictionary<object, object> copies)
     {
         var type = collection.GetType();
-        var elementType = TypeShape.ElementType(type) ?? TypeShape.ElementType(declaredType)!;
+        var elementType = EntityTypes.ElementType(type) ?? EntityTypes.ElementType(declaredType)!;
         var elementKind = TypeShape.KindOf(elementType);
 
         if (elementKind == FieldKind.Value && IsImmutableCollection(type))

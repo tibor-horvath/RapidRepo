@@ -16,10 +16,11 @@ namespace RapidRepo.Sample.Data;
 /// Dependencies &gt; Analyzers &gt; RapidRepo.SourceGenerators in your IDE.
 /// </summary>
 [GenerateUnitOfWork(typeof(ShopDbContext))]
-public partial class ShopUnitOfWork(ShopDbContext db, IServiceProvider services)
-    // Guid.Empty is the user key stamped when no user is known; strict mode (Program.cs) refuses to stamp it.
-    // The service provider resolves custom repositories and the current-user provider.
-    : EfUnitOfWork<Guid>(db, Guid.Empty, services), IShopUnitOfWork;
+public partial class ShopUnitOfWork(ShopDbContext db, UnitOfWorkDependencies<Guid> dependencies)
+    // AddRapidRepo registers the dependencies: the current-user provider, the clock, and the services custom
+    // repositories are resolved from. Their default user key, Guid.Empty, is stamped when no user is known; strict
+    // mode (Program.cs) refuses to stamp it.
+    : EfUnitOfWork<Guid>(db, dependencies), IShopUnitOfWork;
 
 /// <summary>What the application injects: the unit-of-work contract plus the generated repository properties.</summary>
 public interface IShopUnitOfWork : IUnitOfWork<Guid>, IShopUnitOfWorkRepositories;

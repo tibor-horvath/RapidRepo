@@ -70,8 +70,8 @@ public class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbContext(
 }
 
 [GenerateUnitOfWork(typeof(ShopDbContext))]   // generates Products, Orders, OrderLines
-public partial class ShopUnitOfWork(ShopDbContext db, IServiceProvider sp)
-    : EfUnitOfWork<Guid>(db, Guid.Empty, sp), IShopUnitOfWork;
+public partial class ShopUnitOfWork(ShopDbContext db, UnitOfWorkDependencies<Guid> dependencies)
+    : EfUnitOfWork<Guid>(db, dependencies), IShopUnitOfWork;
 
 public interface IShopUnitOfWork : IUnitOfWork<Guid>, IShopUnitOfWorkRepositories;
 ```
@@ -495,7 +495,7 @@ Audit fields are stamped from a `TimeProvider`. Give the unit of work a fake one
 
 ```csharp
 public sealed class TestUnitOfWork(ShopDbContext db, TimeProvider clock)
-    : EfUnitOfWork<Guid>(db, Guid.Empty, serviceProvider: null, timeProvider: clock)
+    : EfUnitOfWork<Guid>(db, new UnitOfWorkDependencies<Guid> { TimeProvider = clock })
 {
     public IRepository<Product, long> Products => GetRepository<Product, long>();
 }
