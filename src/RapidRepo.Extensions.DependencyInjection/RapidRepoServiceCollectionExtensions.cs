@@ -43,8 +43,6 @@ public static class RapidRepoServiceCollectionExtensions
                 "Configure one in AddRapidRepo, for example UseEntityFrameworkCore<TContext>() from " +
                 "RapidRepo.EntityFrameworkCore.");
 
-        var registeredBefore = services.Count;
-
         HandleSingletonWarning(services, options);
 
         IReadOnlyList<Type> rootInterfaces =
@@ -88,12 +86,24 @@ public static class RapidRepoServiceCollectionExtensions
             options.RegisterAsSelf,
             options.RegisterGenericRepositories));
 
-        // Only when the call registered something, so an empty AddRapidRepo still registers nothing.
-        if (services.Count > registeredBefore)
+        if (ConfiguresAnything(options, candidates.Count))
             UnitOfWorkRegistrar.RegisterDependencies(services);
 
         return services;
     }
+
+    /// <summary>
+    /// Decided from the configuration, not from the services added: a call whose registrations the application
+    /// already made (its own unit of work or <see cref="RapidRepo.Auditing.CurrentUserOptions"/>) still needs the dependencies, while
+    /// an empty call registers nothing.
+    /// </summary>
+    private static bool ConfiguresAnything(RapidRepoOptions options, int repositoryCount) =>
+        repositoryCount > 0
+        || options.UnitOfWorkRegistrations.Count > 0
+        || options.CurrentUserProviderRegistrations.Count > 0
+        || options.RequireCurrentUser
+        || options.CurrentTenantProviderRegistrations.Count > 0
+        || options.Provider is not null;
 
     private static bool PassesFilters(Type type, RapidRepoOptions options)
     {

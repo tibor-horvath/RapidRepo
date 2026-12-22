@@ -39,6 +39,18 @@ public class UnitOfWorkDependenciesRegistrationTests
     }
 
     [Fact]
+    public void IsRegistered_WhenTheApplicationAlreadyRegisteredEverythingTheCallConfigures()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(new CurrentUserOptions { RequireCurrentUser = true });
+        services.AddScoped<ITestUnitOfWork, TestUnitOfWork>();
+
+        services.AddRapidRepo(o => o.RequireCurrentUser = true);
+
+        services.Should().Contain(d => d.ServiceType == typeof(UnitOfWorkDependencies<>));
+    }
+
+    [Fact]
     public void TheApplicationsOwnRegistration_Wins()
     {
         var own = new UnitOfWorkDependencies<Guid> { DefaultUserKey = Guid.NewGuid() };
