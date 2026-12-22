@@ -112,28 +112,12 @@ public abstract class WriteRepositoryBase<TEntity, TKey> : IWriteRepository<TEnt
     }
 
     /// <inheritdoc />
-    public virtual void DeleteById(TKey id)
-    {
-        ArgumentNullException.ThrowIfNull(id);
-
-        var entity = FindForWrite(id, includeDeleted: false);
-        if (entity != null)
-        {
-            Delete(entity);
-        }
-    }
+    public virtual void DeleteById(TKey id) =>
+        ApplyToFoundAsync(id, includeDeleted: false, Delete, async: false, CancellationToken.None).GetAwaiter().GetResult();
 
     /// <inheritdoc />
-    public virtual async Task DeleteByIdAsync(TKey id, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(id);
-
-        var entity = await FindForWriteAsync(id, includeDeleted: false, cancellationToken);
-        if (entity != null)
-        {
-            Delete(entity);
-        }
-    }
+    public virtual Task DeleteByIdAsync(TKey id, CancellationToken cancellationToken = default) =>
+        ApplyToFoundAsync(id, includeDeleted: false, Delete, async: true, cancellationToken).AsTask();
 
     /// <inheritdoc />
     public virtual void Restore(TEntity entity)
@@ -157,33 +141,16 @@ public abstract class WriteRepositoryBase<TEntity, TKey> : IWriteRepository<TEnt
     }
 
     /// <inheritdoc />
-    public virtual void RestoreById(TKey id, bool includeDeleted = true)
-    {
-        ArgumentNullException.ThrowIfNull(id);
-        EnsureSupportsSoftDelete();
-
-        var entity = FindForWrite(id, includeDeleted);
-        if (entity != null)
-        {
-            Restore(entity);
-        }
-    }
+    public virtual void RestoreById(TKey id, bool includeDeleted = true) =>
+        ApplyToFoundAsync(id, includeDeleted, Restore, async: false, CancellationToken.None, requiresSoftDelete: true)
+            .GetAwaiter().GetResult();
 
     /// <inheritdoc />
-    public virtual async Task RestoreByIdAsync(
+    public virtual Task RestoreByIdAsync(
         TKey id,
         bool includeDeleted = true,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(id);
-        EnsureSupportsSoftDelete();
-
-        var entity = await FindForWriteAsync(id, includeDeleted, cancellationToken);
-        if (entity != null)
-        {
-            Restore(entity);
-        }
-    }
+        CancellationToken cancellationToken = default) =>
+        ApplyToFoundAsync(id, includeDeleted, Restore, async: true, cancellationToken, requiresSoftDelete: true).AsTask();
 
     /// <inheritdoc />
     public virtual void HardDelete(TEntity entity)
@@ -200,31 +167,15 @@ public abstract class WriteRepositoryBase<TEntity, TKey> : IWriteRepository<TEnt
     }
 
     /// <inheritdoc />
-    public virtual void HardDeleteById(TKey id, bool includeDeleted = false)
-    {
-        ArgumentNullException.ThrowIfNull(id);
-
-        var entity = FindForWrite(id, includeDeleted);
-        if (entity != null)
-        {
-            HardDelete(entity);
-        }
-    }
+    public virtual void HardDeleteById(TKey id, bool includeDeleted = false) =>
+        ApplyToFoundAsync(id, includeDeleted, HardDelete, async: false, CancellationToken.None).GetAwaiter().GetResult();
 
     /// <inheritdoc />
-    public virtual async Task HardDeleteByIdAsync(
+    public virtual Task HardDeleteByIdAsync(
         TKey id,
         bool includeDeleted = false,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(id);
-
-        var entity = await FindForWriteAsync(id, includeDeleted, cancellationToken);
-        if (entity != null)
-        {
-            HardDelete(entity);
-        }
-    }
+        CancellationToken cancellationToken = default) =>
+        ApplyToFoundAsync(id, includeDeleted, HardDelete, async: true, cancellationToken).AsTask();
 
     /// <summary>Stages <paramref name="entity"/> for insertion.</summary>
     /// <param name="entity">The entity.</param>
@@ -313,6 +264,40 @@ public abstract class WriteRepositoryBase<TEntity, TKey> : IWriteRepository<TEnt
     /// <see cref="TimeProvider.System"/>; the unit of work stamps the definitive time with its own clock at commit.
     /// </summary>
     protected virtual TimeProvider TimeProvider => TimeProvider.System;
+
+    /// <summary>
+    /// The body of every <c>*ById</c> write: finds the entity with <see cref="FindForWrite"/> or
+    /// <see cref="FindForWriteAsync"/>, and applies <paramref name="apply"/> to it when there is one. With
+    /// <paramref name="async"/> off it calls only the synchronous lookup, so the task it returns has completed.
+    /// </summary>
+    /// <param name="id">The identifier.</param>
+    /// <param name="includeDeleted">Whether a soft-deleted entity is found too.</param>
+    /// <param name="apply">The write, such as <see cref="Delete"/>; a virtual one runs its override.</param>
+    /// <param name="async">Whether to look the entity up asynchronously.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous lookup.</param>
+    /// <param name="requiresSoftDelete">Whether the write is refused for entities without soft delete.</param>
+    /// <param name="operation">The calling member, supplied by the compiler, for the soft-delete error.</param>
+    private async ValueTask ApplyToFoundAsync(
+        TKey id,
+        bool includeDeleted,
+        Action<TEntity> apply,
+        bool async,
+        CancellationToken cancellationToken,
+        bool requiresSoftDelete = false,
+        [CallerMemberName] string operation = "")
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        if (requiresSoftDelete)
+            EnsureSupportsSoftDelete(operation);
+
+        var entity = async
+            ? await FindForWriteAsync(id, includeDeleted, cancellationToken)
+            : FindForWrite(id, includeDeleted);
+
+        if (entity is not null)
+            apply(entity);
+    }
 
     /// <summary>
     /// Marks the entity as deleted. <c>DeletedAt</c> gets a provisional value here; the unit of work stamps the

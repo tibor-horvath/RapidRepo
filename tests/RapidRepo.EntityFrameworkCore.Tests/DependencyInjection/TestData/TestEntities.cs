@@ -107,24 +107,24 @@ public class OpenRepository<TEntity, TKey>(DbContext db)
 
 public interface ITestUnitOfWork : IUnitOfWork<Guid> { }
 
-public class TestUnitOfWork(DbContext db) : EfUnitOfWork<Guid>(db, Guid.Empty), ITestUnitOfWork;
+public class TestUnitOfWork(DbContext db, UnitOfWorkDependencies<Guid> dependencies) : EfUnitOfWork<Guid>(db, dependencies), ITestUnitOfWork;
 
 public interface ISecondUnitOfWork : IUnitOfWork<int> { }
 
-public class SecondUnitOfWork(DbContext db) : EfUnitOfWork<int>(db, 0), ISecondUnitOfWork;
+public class SecondUnitOfWork(DbContext db, UnitOfWorkDependencies<int> dependencies) : EfUnitOfWork<int>(db, dependencies), ISecondUnitOfWork;
 
 // UnitOfWork with no user-defined interface — used to verify UseUnitOfWork<TImpl>() error path.
-public class DirectUnitOfWork(DbContext db) : EfUnitOfWork<Guid>(db, Guid.Empty);
+public class DirectUnitOfWork(DbContext db, UnitOfWorkDependencies<Guid> dependencies) : EfUnitOfWork<Guid>(db, dependencies);
 
 // UnitOfWork implementing two user-defined interfaces — used to verify ambiguity error path.
 public interface IFirstUoW : IUnitOfWork<Guid> { }
 public interface ISecondUoW : IUnitOfWork<Guid> { }
-public class MultiInterfaceUnitOfWork(DbContext db) : EfUnitOfWork<Guid>(db, Guid.Empty), IFirstUoW, ISecondUoW;
+public class MultiInterfaceUnitOfWork(DbContext db, UnitOfWorkDependencies<Guid> dependencies) : EfUnitOfWork<Guid>(db, dependencies), IFirstUoW, ISecondUoW;
 
 // Abstract UoW — used to verify UseUnitOfWork<TImpl>() abstract guard.
 public interface IAbstractUoW : IUnitOfWork<Guid> { }
-public abstract class AbstractUoW(DbContext db) : EfUnitOfWork<Guid>(db, Guid.Empty), IAbstractUoW;
+public abstract class AbstractUoW(DbContext db, UnitOfWorkDependencies<Guid> dependencies) : EfUnitOfWork<Guid>(db, dependencies), IAbstractUoW;
 
 // Third UoW sharing the same TUserKey (Guid) as TestUnitOfWork — used to verify forwarding alias first-one-wins.
 public interface IThirdUoW : IUnitOfWork<Guid> { }
-public class ThirdUnitOfWork(DbContext db) : EfUnitOfWork<Guid>(db, Guid.Empty), IThirdUoW;
+public class ThirdUnitOfWork(DbContext db, UnitOfWorkDependencies<Guid> dependencies) : EfUnitOfWork<Guid>(db, dependencies), IThirdUoW;

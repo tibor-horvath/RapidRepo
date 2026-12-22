@@ -246,9 +246,9 @@ public class CurrentUserProviderTests
 
     public interface IAppUnitOfWork : IUnitOfWork<Guid>;
 
-    /// <summary>A unit of work that passes its service provider to the base, so it picks up the current user.</summary>
-    public sealed class AppUnitOfWork(IServiceProvider serviceProvider)
-        : UnitOfWorkBase<Guid>(Guid.Empty, serviceProvider), IAppUnitOfWork
+    /// <summary>A unit of work that passes the registered dependencies to the base, so it picks up the current user.</summary>
+    public sealed class AppUnitOfWork(UnitOfWorkDependencies<Guid> dependencies)
+        : UnitOfWorkBase<Guid>(dependencies), IAppUnitOfWork
     {
         public List<Guid?> Users { get; } = [];
 

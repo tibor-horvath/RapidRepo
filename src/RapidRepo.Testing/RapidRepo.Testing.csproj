@@ -25,4 +25,9 @@
     <ProjectReference Include="..\RapidRepo\RapidRepo.csproj" PrivateAssets="contentfiles;build" />
   </ItemGroup>
 
+  <!-- Internal helpers shared by the packages, compiled into each: there is no InternalsVisibleTo between packages. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
 </Project>

@@ -238,6 +238,7 @@ Specification projections, and `GetById` and `GetByIds` projections, may return 
 - All write methods only stage changes. Call `Commit` or `CommitAsync` on the unit of work to persist them.
 - The `Restore` methods throw `InvalidOperationException` when `TEntity` does not implement `IDeletableEntity`.
 - The by-id methods also find an entity staged for insertion but not yet committed.
+- Every repository builds its id lookups on `EntityCriteria<TEntity, TKey>.ById(id)` and `ByIds(ids)`, so reads and writes translate them alike. Use them in a custom repository for the same criteria.
 - See [Soft Delete](soft-delete.md) for how `Delete`, `Restore` and `HardDelete` work together.
 - `includeDeleted` decides whether the lookup finds soft-deleted entities. `RestoreById` defaults it to `true`, because the entity to restore is deleted. `HardDeleteById` defaults it to `false`, because the operation cannot be undone.
 
@@ -259,3 +260,17 @@ Specification projections, and `GetById` and `GetByIds` projections, may return 
 Without a `userId`, the audit user comes from the `ICurrentUserProvider<TUserKey>`, if any, and otherwise is the default user key. See [Auditing](auditing.md) for the audit rules and [the current user](auditing.md#the-current-user), [Optimistic Concurrency](concurrency.md) for conflicts, [Multi-Tenancy](multi-tenancy.md) for the tenant rules, and [Transactions](transactions.md) for grouping commits. A unit of work whose persistence provider doesn't support transactions throws `NotSupportedException` from the transaction members.
 
 The `Execute*` bulk operations run at once, not at commit, and apply the same soft-delete, audit, version and tenant rules; each has a synchronous version. See [Bulk Operations](bulk-operations.md). A unit of work whose provider doesn't support them throws `NotSupportedException`.
+
+### `UnitOfWorkDependencies<TUserKey>`
+
+What a unit of work is constructed with besides its data source, as in `EfUnitOfWork<Guid>(db, dependencies)`. `AddRapidRepo` registers it; see [Unit of Work — Implement the class](unit-of-work.md#implement-the-class).
+
+| Member | Description |
+|---|---|
+| `DefaultUserKey` | The user stamped when a commit has none. Default: `default(TUserKey)` |
+| `TimeProvider` | The audit clock. Default: the registered one, otherwise `TimeProvider.System` |
+| `CurrentUserProvider` | The [current-user provider](auditing.md#the-current-user), resolved at first use. Default: the registered one, if any |
+| `CurrentUserOptions` | `RequireCurrentUser`, resolved at first use. Default: the registered options, otherwise off |
+| `Services` | The services passed to the `(IServiceProvider)` constructor, which the container uses. `ResolveRepository<TRepo>()` and the default tenant source read them |
+
+Set a member in an object initializer, or change one with `with`: `dependencies with { DefaultUserKey = SystemUserId }`.

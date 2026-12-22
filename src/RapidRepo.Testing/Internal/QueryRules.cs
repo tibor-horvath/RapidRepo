@@ -1,3 +1,4 @@
+using RapidRepo.Internal;
 using RapidRepo.Repositories;
 using System.Linq.Expressions;
 
@@ -73,7 +74,7 @@ internal sealed class QueryRules(InMemoryStoreOptions options)
 
         protected override Expression VisitMember(MemberExpression node)
         {
-            if (_found is null && TypeShape.IsNavigation(node.Type) && ReadsParameter(node.Expression))
+            if (_found is null && EntityTypes.IsNavigation(node.Type) && ReadsParameter(node.Expression))
                 _found = node;
 
             return base.VisitMember(node);

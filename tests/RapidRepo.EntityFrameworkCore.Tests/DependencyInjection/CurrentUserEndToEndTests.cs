@@ -11,7 +11,7 @@ namespace RapidRepo.EntityFrameworkCore.Tests.DependencyInjection;
 
 /// <summary>
 /// The documented setup, end to end: an <see cref="EfUnitOfWork{TUserKey}"/> that passes its
-/// <see cref="IServiceProvider"/> to the base, resolved from a container configured with
+/// <see cref="UnitOfWorkDependencies{TUserKey}"/> to the base, resolved from a container configured with
 /// <c>UseEntityFrameworkCore&lt;TContext&gt;()</c> and a current-user provider, stamps the request's user.
 /// </summary>
 public sealed class CurrentUserEndToEndTests
@@ -84,10 +84,42 @@ public sealed class CurrentUserEndToEndTests
         scope.ServiceProvider.GetRequiredService<IRepository<Note, int>>().Count().Should().Be(0);
     }
 
-    private static ServiceProvider BuildProvider(Action<RapidRepoOptions> configureCurrentUser)
+    [Fact]
+    public void LegacyConstructor_StillStampsTheScopesUser()
+    {
+        using var provider = BuildProvider(o => o.UseCurrentUserProvider<RequestUserProvider, Guid>());
+        var alice = Guid.NewGuid();
+        var note = new Note();
+
+        using (var scope = provider.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<RequestContext>().UserId = alice;
+            scope.ServiceProvider.GetRequiredService<IRepository<Note, int>>().Add(note);
+            scope.ServiceProvider.GetRequiredService<ILegacyAppUnitOfWork>().Commit();
+        }
+
+        Read(provider, note.Id).CreatedBy.Should().Be(alice);
+    }
+
+    [Fact]
+    public void RegisteredTimeProvider_StampsTheAuditTimes()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        using var provider = BuildProvider(_ => { }, services => services.AddSingleton<TimeProvider>(new FixedClock(now)));
+        var note = new Note();
+
+        InScope(provider, user: null, sp => sp.GetRequiredService<IRepository<Note, int>>().Add(note));
+
+        Read(provider, note.Id).CreatedAt.Should().Be(now.UtcDateTime);
+    }
+
+    private static ServiceProvider BuildProvider(
+        Action<RapidRepoOptions> configureCurrentUser,
+        Action<IServiceCollection>? configureServices = null)
     {
         var databaseName = $"CurrentUser-{Guid.NewGuid()}";
         var services = new ServiceCollection();
+        configureServices?.Invoke(services);
         services.AddScoped<RequestContext>();
         services.AddDbContext<ConformanceDbContext>(o => o.UseInMemoryDatabase(databaseName));
         services.AddRapidRepo(o =>
@@ -95,6 +127,7 @@ public sealed class CurrentUserEndToEndTests
             o.UseEntityFrameworkCore<ConformanceDbContext>();
             o.RegisterGenericRepositories = true;
             o.UseUnitOfWork<IAppUnitOfWork, AppUnitOfWork>();
+            o.UseUnitOfWork<ILegacyAppUnitOfWork, LegacyAppUnitOfWork>();
             configureCurrentUser(o);
         });
 
@@ -128,7 +161,23 @@ public sealed class CurrentUserEndToEndTests
 
     public interface IAppUnitOfWork : IUnitOfWork<Guid>;
 
-    /// <summary>Written the way the source generator docs show: it passes its service provider to the base.</summary>
-    public sealed class AppUnitOfWork(ConformanceDbContext db, IServiceProvider sp)
-        : EfUnitOfWork<Guid>(db, DefaultUser, sp), IAppUnitOfWork;
+    /// <summary>
+    /// Written the way the source generator docs show: it passes the dependencies the container resolves to the
+    /// base, with its own default user.
+    /// </summary>
+    public sealed class AppUnitOfWork(ConformanceDbContext db, UnitOfWorkDependencies<Guid> dependencies)
+        : EfUnitOfWork<Guid>(db, dependencies with { DefaultUserKey = DefaultUser }), IAppUnitOfWork;
+
+    public interface ILegacyAppUnitOfWork : IUnitOfWork<Guid>;
+
+    /// <summary>Written the way the docs showed before 10.2: it passes its service provider to the base.</summary>
+#pragma warning disable CS0618 // The obsolete constructor must keep working until 11.0 removes it.
+    public sealed class LegacyAppUnitOfWork(ConformanceDbContext db, IServiceProvider sp)
+        : EfUnitOfWork<Guid>(db, DefaultUser, sp), ILegacyAppUnitOfWork;
+#pragma warning restore CS0618
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
 }

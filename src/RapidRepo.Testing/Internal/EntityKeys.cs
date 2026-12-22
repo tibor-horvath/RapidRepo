@@ -1,4 +1,5 @@
 using RapidRepo.Entities;
+using RapidRepo.Internal;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -37,11 +38,8 @@ internal static class EntityKeys
 
     private static Accessor Build(Type entityType)
     {
-        for (var type = entityType; type is not null; type = type.BaseType)
-        {
-            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(BaseEntity<>))
-                return new Accessor(type.GetGenericArguments()[0], type.GetProperty(nameof(BaseEntity<int>.Id))!);
-        }
+        if (EntityTypes.FindBaseEntity(entityType) is { } baseEntity)
+            return new Accessor(baseEntity.GenericTypeArguments[0], baseEntity.GetProperty(nameof(BaseEntity<int>.Id))!);
 
         throw new ArgumentException(
             $"'{entityType.Name}' is not an entity: it doesn't derive from {nameof(BaseEntity<int>)}<TKey>.",

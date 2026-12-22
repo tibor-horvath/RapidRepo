@@ -4,6 +4,7 @@ using RapidRepo.Entities;
 using RapidRepo.Entities.Interfaces;
 using RapidRepo.Extensions;
 using RapidRepo.Tenancy;
+using RapidRepo.UnitOfWork;
 
 namespace RapidRepo.EntityFrameworkCore.Tests.Tenancy;
 
@@ -182,7 +183,7 @@ public sealed class DocumentContext(DbContextOptions options, Func<string?> tena
     protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.AddTenantQueryFilters(this);
 }
 
-public sealed class TestUnitOfWork(DbContext dbContext) : EfUnitOfWork<Guid>(dbContext, Guid.Empty);
+public sealed class TestUnitOfWork(DbContext dbContext) : EfUnitOfWork<Guid>(dbContext, new UnitOfWorkDependencies<Guid>());
 
 /// <summary>An open in-memory SQLite database, shared by the contexts created over it.</summary>
 /// <summary>A tenant entity with a string key that the database compares case-insensitively.</summary>

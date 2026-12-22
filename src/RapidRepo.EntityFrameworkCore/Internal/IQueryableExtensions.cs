@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using RapidRepo.Extensions;
+using RapidRepo.Internal;
 using RapidRepo.Repositories;
 using RapidRepo.Tenancy;
 using System.Linq.Expressions;

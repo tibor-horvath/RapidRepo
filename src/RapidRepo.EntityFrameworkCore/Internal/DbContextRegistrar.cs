@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RapidRepo.Entities;
 using RapidRepo.EntityFrameworkCore;
+using RapidRepo.Internal;
 using System.Reflection;
 
 namespace RapidRepo.EntityFrameworkCore.Internal;
@@ -177,7 +178,7 @@ internal static class DbContextRegistrar
                 continue;
 
             var entityType = propertyType.GenericTypeArguments[0];
-            var keyType = GetEntityKeyType(entityType);
+            var keyType = EntityTypes.KeyTypeOf(entityType);
 
             // A property hidden by 'new' in a derived context surfaces twice.
             if (keyType is not null && seen.Add(entityType))
@@ -191,15 +192,4 @@ internal static class DbContextRegistrar
     internal static bool TakesBaseDbContext(Type type)
         => type.GetConstructors()
             .Any(c => c.GetParameters().Any(p => p.ParameterType == typeof(DbContext)));
-
-    private static Type? GetEntityKeyType(Type entityType)
-    {
-        for (var type = entityType; type is not null; type = type.BaseType)
-        {
-            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(BaseEntity<>))
-                return type.GenericTypeArguments[0];
-        }
-
-        return null;
-    }
 }

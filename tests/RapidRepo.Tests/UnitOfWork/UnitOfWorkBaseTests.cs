@@ -92,7 +92,9 @@ public class UnitOfWorkBaseTests
     }
 
     private sealed class FakeUnitOfWork(IServiceProvider? serviceProvider = null, TimeProvider? timeProvider = null)
-        : UnitOfWorkBase<Guid>(DefaultUser, serviceProvider, timeProvider)
+        : UnitOfWorkBase<Guid>(serviceProvider is null
+            ? new UnitOfWorkDependencies<Guid> { DefaultUserKey = DefaultUser, TimeProvider = timeProvider ?? TimeProvider.System }
+            : new UnitOfWorkDependencies<Guid>(serviceProvider) { DefaultUserKey = DefaultUser, TimeProvider = timeProvider ?? TimeProvider.System })
     {
         public static readonly IRepository<Item, int> Repository = UnusableRepository.Create();
 

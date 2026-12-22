@@ -1,34 +1,21 @@
+using RapidRepo.UnitOfWork;
+
 namespace RapidRepo.Auditing;
 
 /// <summary>
-/// Resolves a unit of work's audit user: the current-user provider and the strict-mode setting, both looked up
-/// lazily, and the error raised in strict mode when there is no user.
+/// Resolves a unit of work's audit user from its <see cref="UnitOfWorkDependencies{TUserKey}"/>, and builds the
+/// error raised in strict mode when there is no user.
 /// </summary>
 /// <typeparam name="TUserKey">The type of the user key recorded in audit fields.</typeparam>
-internal sealed class AuditUserResolver<TUserKey>
+/// <param name="dependencies">Supplies the current-user provider and the strict-mode setting, each on first use.</param>
+internal sealed class AuditUserResolver<TUserKey>(UnitOfWorkDependencies<TUserKey> dependencies)
     where TUserKey : struct
 {
-    private readonly Lazy<ICurrentUserProvider<TUserKey>?> _currentUserProvider;
-    private readonly Lazy<bool> _requireCurrentUser;
+    /// <summary>Gets the current-user provider, or <see langword="null"/> when there is none.</summary>
+    public ICurrentUserProvider<TUserKey>? CurrentUserProvider => dependencies.CurrentUserProvider;
 
-    /// <param name="serviceProvider">Where the provider and <see cref="CurrentUserOptions"/> are looked up, if anywhere.</param>
-    /// <param name="currentUserProvider">The provider passed to the unit of work, which takes precedence.</param>
-    public AuditUserResolver(IServiceProvider? serviceProvider, ICurrentUserProvider<TUserKey>? currentUserProvider)
-    {
-        // Resolved on first use, not here: the unit of work may be created before the request has a user.
-        _currentUserProvider = new Lazy<ICurrentUserProvider<TUserKey>?>(() =>
-            currentUserProvider
-            ?? (ICurrentUserProvider<TUserKey>?)serviceProvider?.GetService(typeof(ICurrentUserProvider<TUserKey>)));
-
-        _requireCurrentUser = new Lazy<bool>(() =>
-            (serviceProvider?.GetService(typeof(CurrentUserOptions)) as CurrentUserOptions)?.RequireCurrentUser ?? false);
-    }
-
-    /// <summary>Gets the provider passed to the constructor, otherwise the one registered, or <see langword="null"/>.</summary>
-    public ICurrentUserProvider<TUserKey>? CurrentUserProvider => _currentUserProvider.Value;
-
-    /// <summary>Gets the strict-mode setting registered as <see cref="CurrentUserOptions"/>, or <see langword="false"/>.</summary>
-    public bool RequireCurrentUser => _requireCurrentUser.Value;
+    /// <summary>Gets the strict-mode setting of <see cref="CurrentUserOptions"/>.</summary>
+    public bool RequireCurrentUser => dependencies.CurrentUserOptions.RequireCurrentUser;
 
     /// <summary>
     /// Resolves the commit's audit user: the explicit <paramref name="userId"/>, else the current-user provider,

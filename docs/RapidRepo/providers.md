@@ -107,7 +107,7 @@ Derive from `UnitOfWorkBase<TUserKey>`. The commit sequence lives in its `Commit
 
 A unit of work that overrides `CommitCore` / `CommitCoreAsync` itself takes over the whole commit and none of the hooks run; units of work written before the sequence moved into the core keep working that way.
 
-Offer a constructor that takes an `ICurrentUserProvider<TUserKey>?` and passes it to the `UnitOfWorkBase` constructor, as `EfUnitOfWork` does, so applications that don't pass an `IServiceProvider` can still supply one.
+Offer a constructor that takes a `UnitOfWorkDependencies<TUserKey>` and passes it to the `UnitOfWorkBase` constructor, as `EfUnitOfWork` does. It carries the default user key, the clock, the current-user provider and its options, and the services that `ResolveRepository<TRepo>()` and the default tenant source read; `AddRapidRepo` registers it. A new dependency becomes a property of it, so your constructor never needs another overload.
 
 ### Optimistic concurrency
 
@@ -192,13 +192,17 @@ The generated code calls only `GetRepository` and `ResolveRepository` on `UnitOf
 `RapidRepo.Testing.Conformance` (in this repository; not published) holds provider-neutral xUnit tests for the contract: CRUD, staged changes, soft delete and restore, audit stamping, optimistic concurrency, transactions, querying, aggregates, and the condition expressions every provider must translate. To run them against a provider:
 
 1. Implement `IConformanceStore`: a parameterless constructor that creates an empty store holding the conformance entities `Widget`, `Note` and `Ticket`, with soft-deleted `Note`s excluded from reads and `Ticket.Version` checked on update and delete; and `OpenSession(TimeProvider clock, ICurrentUserProvider<Guid>? currentUserProvider = null)`.
-2. Implement `IConformanceSession`: a unit of work whose default user is `ConformanceDefaults.DefaultUser` and which stamps with `clock`, plus `Repository<TEntity, TKey>()` returning repositories that stage changes in it. Pass `currentUserProvider` to the `UnitOfWorkBase` constructor, which resolves the audit user. The audit tests check that order: explicit user, then the provider, then the default user.
+2. Implement `IConformanceSession`: a unit of work whose default user is `ConformanceDefaults.DefaultUser` and which stamps with `clock`, plus `Repository<TEntity, TKey>()` returning repositories that stage changes in it. Pass `clock` and `currentUserProvider` in the `UnitOfWorkDependencies<Guid>` given to the `UnitOfWorkBase` constructor, which resolves the audit user. The audit tests check that order: explicit user, then the provider, then the default user.
 
 ```csharp
 public IConformanceSession OpenSession(TimeProvider clock, ICurrentUserProvider<Guid>? currentUserProvider = null)
 {
-    var unitOfWork = new MyOrmUnitOfWork(
-        connection, ConformanceDefaults.DefaultUser, serviceProvider: null, clock, currentUserProvider);
+    var unitOfWork = new MyOrmUnitOfWork(connection, new UnitOfWorkDependencies<Guid>
+    {
+        DefaultUserKey = ConformanceDefaults.DefaultUser,
+        TimeProvider = clock,
+        CurrentUserProvider = currentUserProvider,
+    });
     return new MyOrmConformanceSession(unitOfWork);
 }
 ```

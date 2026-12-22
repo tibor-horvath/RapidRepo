@@ -230,9 +230,13 @@ public abstract partial class EfReadOnlyRepository<TEntity, TId>(DbContext dbCon
     /// <see cref="EfReadOptions{TEntity}"/> for includes, tracking and split queries.
     /// </param>
     /// <returns>The query. A <see cref="Specification{TEntity, TResult}"/>'s selector is not applied.</returns>
+    /// <remarks>
+    /// <see cref="Query"/> and this method build on the same pipeline. <see cref="Query"/> is the public, virtual
+    /// entry point of <see cref="IEfReadOnlyRepository{TEntity, TKey}"/> and takes no specification; this one is for
+    /// derived repositories and takes one. It doesn't go through an override of <see cref="Query"/>.
+    /// </remarks>
     protected IQueryable<TEntity> BuildQuery(Specification<TEntity>? specification, ReadOptions? options = null) =>
         ReadSpecification(specification, options);
-
 
     /// <summary>
     /// Builds the query of a specification read: the options, then the specification's criteria, order and window.

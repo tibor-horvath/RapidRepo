@@ -1,3 +1,4 @@
+using RapidRepo.Internal;
 using System.Collections;
 using System.Runtime.CompilerServices;
 
@@ -64,7 +65,7 @@ internal static class RowComparer
     private static bool SameElements(IEnumerable before, IEnumerable after, Type elementType, HashSet<(object, object)> compared)
     {
         var kind = TypeShape.KindOf(elementType);
-        var nested = kind == FieldKind.ValueCollection ? TypeShape.ElementType(elementType) : null;
+        var nested = kind == FieldKind.ValueCollection ? EntityTypes.ElementType(elementType) : null;
         var left = before.GetEnumerator();
         var right = after.GetEnumerator();
 

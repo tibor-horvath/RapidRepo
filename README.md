@@ -136,10 +136,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 }
 
 // 3. Declare the Unit of Work; the generator adds a Products property and IAppUnitOfWorkRepositories.
-//    Passing IServiceProvider lets it pick up the current-user settings from AddRapidRepo (see Auditing).
+//    The dependencies come from AddRapidRepo: the current-user settings (see Auditing), the clock, and the
+//    services custom repositories are resolved from.
 [GenerateUnitOfWork(typeof(AppDbContext))]
-public partial class AppUnitOfWork(AppDbContext dbContext, IServiceProvider services)
-    : EfUnitOfWork<Guid>(dbContext, Guid.Empty, services), IAppUnitOfWork;
+public partial class AppUnitOfWork(AppDbContext dbContext, UnitOfWorkDependencies<Guid> dependencies)
+    : EfUnitOfWork<Guid>(dbContext, dependencies), IAppUnitOfWork;
 
 public interface IAppUnitOfWork : IUnitOfWork<Guid>, IAppUnitOfWorkRepositories;
 
@@ -164,9 +165,9 @@ public class ProductService(IAppUnitOfWork unitOfWork)
 }
 ```
 
-Without the generator, write the property yourself: `public IRepository<Product, long> Products => GetRepository<Product, long>();`, and declare it on `IAppUnitOfWork`. When you add a custom repository interface for an entity, the generated property uses it instead; scan the assembly that contains the repository so the `IServiceProvider` can resolve it.
+Without the generator, write the property yourself: `public IRepository<Product, long> Products => GetRepository<Product, long>();`, and declare it on `IAppUnitOfWork`. When you add a custom repository interface for an entity, the generated property uses it instead; scan the assembly that contains the repository so the container can resolve it.
 
-> **Keep the `IServiceProvider`.** A unit of work built without one still works, but it cannot see `UseCurrentUserProvider`, `UseCurrentUser` or `RequireCurrentUser` from `AddRapidRepo`. Those settings are then ignored without an error, and commits without a user stamp `Guid.Empty`. See [Auditing — the current user](docs/RapidRepo/auditing.md#the-current-user).
+> **Take the `UnitOfWorkDependencies<TUserKey>` from the container.** `AddRapidRepo` registers it, and it carries `UseCurrentUserProvider`, `UseCurrentUser` and `RequireCurrentUser` to the unit of work. Their default user key, `default(TUserKey)`, is stamped when a commit has no user; change it with `dependencies with { DefaultUserKey = ... }`. See [Auditing — the current user](docs/RapidRepo/auditing.md#the-current-user).
 
 ### Custom repositories and a typed Unit of Work
 
@@ -209,8 +210,8 @@ public interface IAppUnitOfWork : IUnitOfWork<Guid>
     IProductRepository Products { get; }
 }
 
-public class AppUnitOfWork(AppDbContext dbContext, IProductRepository products, IServiceProvider services)
-    : EfUnitOfWork<Guid>(dbContext, Guid.Empty, services), IAppUnitOfWork
+public class AppUnitOfWork(AppDbContext dbContext, IProductRepository products, UnitOfWorkDependencies<Guid> dependencies)
+    : EfUnitOfWork<Guid>(dbContext, dependencies), IAppUnitOfWork
 {
     public IProductRepository Products { get; } = products;
 }

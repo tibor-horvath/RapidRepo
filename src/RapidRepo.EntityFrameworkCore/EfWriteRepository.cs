@@ -132,7 +132,7 @@ public abstract class EfWriteRepository<TEntity, TId>(DbContext dbContext) : Wri
         DbContext
             .Set<TEntity>()
             .ApplyRead(
-                condition: e => id.Equals(e.Id),
+                condition: EntityCriteria<TEntity, TId>.ById(id),
                 options: includeDeleted ? IncludingDeleted : ReadOptions.Default,
                 context: DbContext);
 }

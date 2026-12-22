@@ -1,4 +1,4 @@
-using RapidRepo.Entities;
+using RapidRepo.Internal;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -57,38 +57,6 @@ internal sealed class TypeShape
     /// <exception cref="NotSupportedException">The type is a mutable framework type the cloner can't copy safely.</exception>
     public static FieldKind KindOf(Type type) => Kinds.TryGetValue(type, out var kind) ? kind : Kinds[type] = Classify(type);
 
-    /// <summary>Whether <paramref name="type"/> derives from <see cref="BaseEntity{TId}"/>.</summary>
-    public static bool IsEntity(Type type)
-    {
-        for (var current = type; current is not null && current != typeof(object); current = current.BaseType)
-        {
-            if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(BaseEntity<>))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>Whether <paramref name="type"/> is an entity or a collection of entities.</summary>
-    public static bool IsNavigation(Type type) =>
-        IsEntity(type) || (type != typeof(string) && ElementType(type) is { } element && IsEntity(element));
-
-    /// <summary>The element type of a generic collection type, or <see langword="null"/> when it is not one.</summary>
-    public static Type? ElementType(Type type)
-    {
-        if (type == typeof(string))
-            return null;
-
-        if (type.IsArray)
-            return type.GetElementType();
-
-        var enumerable = type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>)
-            ? type
-            : type.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>));
-
-        return enumerable?.GetGenericArguments()[0];
-    }
-
     private static IEnumerable<FieldInfo> FieldsOf(Type type)
     {
         for (var current = type; current is not null && current != typeof(object); current = current.BaseType)
@@ -103,7 +71,7 @@ internal sealed class TypeShape
         try
         {
             var kind = KindOf(field.FieldType);
-            return new(field, kind, kind is FieldKind.ValueCollection or FieldKind.NavigationCollection ? ElementType(field.FieldType) : null);
+            return new(field, kind, kind is FieldKind.ValueCollection or FieldKind.NavigationCollection ? EntityTypes.ElementType(field.FieldType) : null);
         }
         catch (NotSupportedException exception)
         {
@@ -120,12 +88,12 @@ internal sealed class TypeShape
         if (IsImmutableReference(type))
             return FieldKind.Value;
 
-        if (IsEntity(type))
+        if (EntityTypes.IsEntity(type))
             return FieldKind.Navigation;
 
-        if (ElementType(type) is { } element)
+        if (EntityTypes.ElementType(type) is { } element)
         {
-            if (IsEntity(element))
+            if (EntityTypes.IsEntity(element))
                 return FieldKind.NavigationCollection;
 
             KindOf(element);
@@ -151,7 +119,7 @@ internal sealed class TypeShape
         ImmutableFrameworkTypes.Contains(type)
         || typeof(Delegate).IsAssignableFrom(type)
         || typeof(MemberInfo).IsAssignableFrom(type)
-        || (type.IsInterface && ElementType(type) is null);
+        || (type.IsInterface && EntityTypes.ElementType(type) is null);
 
     /// <summary>
     /// Whether a struct holds a reference that copying the struct would share, such as a list. A <c>readonly</c>

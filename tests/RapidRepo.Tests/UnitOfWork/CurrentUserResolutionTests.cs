@@ -223,7 +223,10 @@ public class CurrentUserResolutionTests
         IServiceProvider? serviceProvider = null,
         ICurrentUserProvider<Guid>? currentUserProvider = null,
         bool? requireCurrentUser = null)
+        // Deliberately the obsolete constructor: these tests pin how it resolves the user, until 11.0 removes it.
+#pragma warning disable CS0618
         : UnitOfWorkBase<Guid>(DefaultUser, serviceProvider, timeProvider: null, currentUserProvider)
+#pragma warning restore CS0618
     {
         /// <summary>The users of the commits that went through.</summary>
         public List<Guid?> Users { get; } = [];

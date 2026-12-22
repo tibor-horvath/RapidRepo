@@ -90,7 +90,12 @@ public sealed class EfConformanceSession : IConformanceSession
     }
 
     private sealed class ConformanceUnitOfWork(DbContext dbContext, TimeProvider clock, ICurrentUserProvider<Guid>? currentUserProvider)
-        : EfUnitOfWork<Guid>(dbContext, ConformanceDefaults.DefaultUser, serviceProvider: null, clock, currentUserProvider);
+        : EfUnitOfWork<Guid>(dbContext, new UnitOfWorkDependencies<Guid>
+        {
+            DefaultUserKey = ConformanceDefaults.DefaultUser,
+            TimeProvider = clock,
+            CurrentUserProvider = currentUserProvider,
+        });
 }
 
 /// <summary>EF Core InMemory: one named in-memory database per store.</summary>

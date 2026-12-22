@@ -304,5 +304,5 @@ public class UnitOfWorkTests
     }
 
     private sealed class ConstructorKeyUnitOfWork(TestDbContext dbContext, Guid defaultKey)
-        : EfUnitOfWork<Guid>(dbContext, defaultKey);
+        : EfUnitOfWork<Guid>(dbContext, new UnitOfWorkDependencies<Guid> { DefaultUserKey = defaultKey });
 }

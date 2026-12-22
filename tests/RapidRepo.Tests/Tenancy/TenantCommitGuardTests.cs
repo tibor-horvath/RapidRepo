@@ -212,7 +212,7 @@ public class TenantCommitGuardTests
     }
 
     private sealed class GuardingUnitOfWork(IServiceProvider? serviceProvider)
-        : UnitOfWorkBase<Guid>(Guid.Empty, serviceProvider)
+        : UnitOfWorkBase<Guid>(serviceProvider is null ? new UnitOfWorkDependencies<Guid>() : new UnitOfWorkDependencies<Guid>(serviceProvider))
     {
         public TenantCommitGuard Guard() => CreateTenantGuard();
 

@@ -148,7 +148,7 @@ public class TransactionSupportTests
     }
 
     /// <summary>A provider that supports transactions when given one, and otherwise keeps the default.</summary>
-    private sealed class ProviderUnitOfWork(RecordingTransaction? transaction) : UnitOfWorkBase<Guid>(Guid.Empty)
+    private sealed class ProviderUnitOfWork(RecordingTransaction? transaction) : UnitOfWorkBase<Guid>(new UnitOfWorkDependencies<Guid>())
     {
         public IsolationLevel? RequestedIsolationLevel { get; private set; }
 

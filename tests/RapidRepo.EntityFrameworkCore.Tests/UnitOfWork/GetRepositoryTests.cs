@@ -84,7 +84,7 @@ public class GetRepositoryTests
     [Fact]
     public void Constructor_WithNullServiceProvider_ThrowsArgumentNullException()
     {
-        var ex = Assert.Throws<ArgumentNullException>(() => new DiUnitOfWork(_dbContext, null!));
+        var ex = Assert.Throws<ArgumentNullException>(() => new LegacyDiUnitOfWork(_dbContext, null!));
         Assert.Equal("serviceProvider", ex.ParamName);
     }
 
@@ -100,7 +100,7 @@ public class GetRepositoryTests
     }
 
     private sealed class FactoryUnitOfWork(TestDbContext dbContext)
-        : EfUnitOfWork<Guid>(dbContext, Guid.Empty)
+        : EfUnitOfWork<Guid>(dbContext, new UnitOfWorkDependencies<Guid>())
     {
         public IRepository<Employee, int> Employees => GetRepository<Employee, int>();
 
@@ -108,8 +108,14 @@ public class GetRepositoryTests
         public IRepository<Employee, int> TryResolve() => ResolveRepository<IRepository<Employee, int>>();
     }
 
+    /// <summary>Through the obsolete constructor, which still refuses a null service provider until 11.0 removes it.</summary>
+#pragma warning disable CS0618
+    private sealed class LegacyDiUnitOfWork(TestDbContext dbContext, IServiceProvider sp)
+        : EfUnitOfWork<Guid>(dbContext, Guid.Empty, sp);
+#pragma warning restore CS0618
+
     private sealed class DiUnitOfWork(TestDbContext dbContext, IServiceProvider sp)
-        : EfUnitOfWork<Guid>(dbContext, Guid.Empty, sp)
+        : EfUnitOfWork<Guid>(dbContext, new UnitOfWorkDependencies<Guid>(sp))
     {
         public IRepository<Employee, int> GetEmployees() => ResolveRepository<IRepository<Employee, int>>();
     }

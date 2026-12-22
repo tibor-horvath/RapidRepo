@@ -53,27 +53,25 @@ explicit userId argument  >  ICurrentUserProvider  >  the unit of work's default
 
 ### Giving the unit of work a provider
 
-A unit of work finds the provider in one of two ways:
+A unit of work gets the provider through the `UnitOfWorkDependencies<TUserKey>` passed to its base constructor. `AddRapidRepo` registers them, so the unit of work takes them as a constructor parameter, as the [source generator](../RapidRepo.SourceGenerators/generate-unit-of-work.md) examples do:
 
-1. **From the `IServiceProvider`** passed to its constructor. A unit of work that already takes one, as the [source generator](../RapidRepo.SourceGenerators/generate-unit-of-work.md) examples do, needs no change:
+```csharp
+[GenerateUnitOfWork(typeof(AppDbContext))]   // generates Products, required by IAppUnitOfWork
+public partial class AppUnitOfWork(AppDbContext db, UnitOfWorkDependencies<Guid> dependencies)
+    : EfUnitOfWork<Guid>(db, dependencies), IAppUnitOfWork;
+```
 
-   ```csharp
-   [GenerateUnitOfWork(typeof(AppDbContext))]   // generates Products, required by IAppUnitOfWork
-   public partial class AppUnitOfWork(AppDbContext db, IServiceProvider sp)
-       : EfUnitOfWork<Guid>(db, Guid.Empty, sp), IAppUnitOfWork;
-   ```
+The dependencies resolve the provider and `RequireCurrentUser` at the first commit, not when the unit of work is created. Register the provider with `UseCurrentUserProvider` or `UseCurrentUser` in `AddRapidRepo`; see [Dependency Injection — Current user](../RapidRepo.Extensions.DependencyInjection/dependency-injection.md#current-user).
 
-2. **As a constructor parameter**, for a unit of work that does not take a service provider:
+To pass a provider yourself, for example without a container, set it on the dependencies:
 
-   ```csharp
-   public class AppUnitOfWork(AppDbContext db, IProductRepository products, ICurrentUserProvider<Guid> currentUser)
-       : EfUnitOfWork<Guid>(db, Guid.Empty, serviceProvider: null, timeProvider: null, currentUser), IAppUnitOfWork
-   {
-       public IProductRepository Products { get; } = products;
-   }
-   ```
+```csharp
+var unitOfWork = new AppUnitOfWork(db, new UnitOfWorkDependencies<Guid> { CurrentUserProvider = currentUser });
+```
 
-A unit of work that takes neither cannot see the provider or `RequireCurrentUser` registered in `AddRapidRepo`, and silently stamps the default user key. A provider passed to the constructor wins over one in the service provider. The service provider is asked at the first commit, not when the unit of work is created. Register the provider with `UseCurrentUserProvider` or `UseCurrentUser` in `AddRapidRepo`; see [Dependency Injection — Current user](../RapidRepo.Extensions.DependencyInjection/dependency-injection.md#current-user).
+A property you set replaces the registered service, also on dependencies from the container: `dependencies with { CurrentUserProvider = currentUser }`.
+
+> Before 10.2, a unit of work passed its `IServiceProvider` to the base, or the provider itself: `EfUnitOfWork<Guid>(db, Guid.Empty, sp)`. Those constructors still work but are obsolete, and 11.0 removes them.
 
 ### ASP.NET Core example
 
@@ -132,12 +130,14 @@ protected override bool RequireCurrentUser => true;
 
 ## Controlling the clock
 
-Audit times come from a `TimeProvider`, `TimeProvider.System` by default. Pass your own to make audit times deterministic, for example in tests:
+Audit times come from the `TimeProvider` of the `UnitOfWorkDependencies<TUserKey>`: the one registered in the container, otherwise `TimeProvider.System`. Register your own to make audit times deterministic, for example in tests:
 
 ```csharp
-public class AppUnitOfWork(AppDbContext db, IProductRepository products, TimeProvider clock)
-    : EfUnitOfWork<Guid>(db, Guid.Empty, serviceProvider: null, timeProvider: clock), IAppUnitOfWork
-{
-    public IProductRepository Products { get; } = products;
-}
+services.AddSingleton<TimeProvider>(fakeClock);
+```
+
+Without a container, set it on the dependencies:
+
+```csharp
+var unitOfWork = new AppUnitOfWork(db, products, new UnitOfWorkDependencies<Guid> { TimeProvider = fakeClock });
 ```

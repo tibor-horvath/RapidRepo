@@ -26,24 +26,40 @@ namespace RapidRepo.Auditing;
 /// User fields are stamped only on entities whose user key type is <typeparamref name="TUserKey"/>.
 /// </remarks>
 /// <typeparam name="TUserKey">The type of the user key.</typeparam>
-/// <param name="defaultUserKey">The user recorded when a commit names none.</param>
-/// <param name="timeProvider">The clock, or <see langword="null"/> for <see cref="TimeProvider.System"/>.</param>
-public sealed class AuditStamper<TUserKey>(TUserKey defaultUserKey, TimeProvider? timeProvider = null)
+public sealed class AuditStamper<TUserKey>
     where TUserKey : struct
 {
-    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly TimeProvider _timeProvider;
+    private readonly Func<Exception?>? _onMissingUser;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AuditStamper{TUserKey}"/> class.
+    /// </summary>
+    /// <param name="defaultUserKey">The user recorded when a commit names none.</param>
+    /// <param name="timeProvider">The clock, or <see langword="null"/> for <see cref="TimeProvider.System"/>.</param>
+    public AuditStamper(TUserKey defaultUserKey, TimeProvider? timeProvider = null)
+        : this(defaultUserKey, timeProvider, onMissingUser: null)
+    {
+    }
+
+    /// <param name="defaultUserKey">The user recorded when a commit names none.</param>
+    /// <param name="timeProvider">The clock, or <see langword="null"/> for <see cref="TimeProvider.System"/>.</param>
+    /// <param name="onMissingUser">
+    /// Called when a user field is about to be stamped and the commit has no user. Returns the exception to throw
+    /// (strict mode), or <see langword="null"/> to stamp <see cref="DefaultUserKey"/>. Passed by
+    /// <c>UnitOfWorkBase&lt;TUserKey&gt;</c>, so that a commit that stamps no user field never fails for lack of one.
+    /// </param>
+    internal AuditStamper(TUserKey defaultUserKey, TimeProvider? timeProvider, Func<Exception?>? onMissingUser)
+    {
+        DefaultUserKey = defaultUserKey;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        _onMissingUser = onMissingUser;
+    }
 
     /// <summary>
     /// Gets the user recorded when a commit names none.
     /// </summary>
-    public TUserKey DefaultUserKey { get; } = defaultUserKey;
-
-    /// <summary>
-    /// Called when a user field is about to be stamped and the commit has no user. Returns the exception to throw
-    /// (strict mode), or <see langword="null"/> to stamp <see cref="DefaultUserKey"/>. Set by
-    /// <c>UnitOfWorkBase&lt;TUserKey&gt;</c>, so that a commit that stamps no user field never fails for lack of one.
-    /// </summary>
-    internal Func<Exception?>? OnMissingUser { get; set; }
+    public TUserKey DefaultUserKey { get; }
 
     /// <summary>
     /// Gets the current UTC time from the configured clock.
@@ -120,14 +136,14 @@ public sealed class AuditStamper<TUserKey>(TUserKey defaultUserKey, TimeProvider
 
     /// <summary>
     /// The user for a user field: <paramref name="userId"/>, else <see cref="DefaultUserKey"/> unless
-    /// <see cref="OnMissingUser"/> says the commit must have one. Asked only when a user field is stamped.
+    /// the missing-user callback says the commit must have one. Asked only when a user field is stamped.
     /// </summary>
     internal TUserKey ResolveUser(TUserKey? userId)
     {
         if (userId is { } user)
             return user;
 
-        if (OnMissingUser?.Invoke() is { } exception)
+        if (_onMissingUser?.Invoke() is { } exception)
             throw exception;
 
         return DefaultUserKey;

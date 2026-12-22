@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using RapidRepo.EntityFrameworkCore.Tests.Conformance;
 using RapidRepo.Testing.Conformance;
+using RapidRepo.UnitOfWork;
 
 namespace RapidRepo.EntityFrameworkCore.Tests.UnitOfWork;
 
@@ -95,7 +96,7 @@ public sealed class RequireCurrentUserTests : IDisposable
     public void Dispose() => _connection.Dispose();
 
     private sealed class StrictUnitOfWork(DbContext dbContext)
-        : EfUnitOfWork<Guid>(dbContext, ConformanceDefaults.DefaultUser)
+        : EfUnitOfWork<Guid>(dbContext, new UnitOfWorkDependencies<Guid> { DefaultUserKey = ConformanceDefaults.DefaultUser })
     {
         protected override bool RequireCurrentUser => true;
     }
