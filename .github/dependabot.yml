@@ -2,6 +2,13 @@ version: 2
 updates:
   - package-ecosystem: "nuget"
     directory: "/"
+    # The shipped packages float within a major (10.0.*, 11.0.*), so a release packs the latest
+    # patches. Dependabot can't bump them safely: the net10.0 and net11.0 references share a
+    # package name, and it writes the net11.0 version to both (#228). It bumps the exact EF Core
+    # version in the sample and the exact DI version in the DI tests instead, and that commit
+    # opens or updates the release PR.
+    exclude-paths:
+      - "src/**"
     schedule:
       interval: "daily"
       time: "06:00"
@@ -10,8 +17,9 @@ updates:
     labels:
       - "dependencies"
       - "nuget"
+    # "fix", so release-please opens a release PR for the update ("chore" never does).
     commit-message:
-      prefix: "chore(deps)"
+      prefix: "fix"
       include: "scope"
     # One PR per family instead of one per package and project: every PR runs the
     # full CI set. Minor/patch only, so a major still arrives alone for review.
@@ -54,6 +62,10 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.EntityFrameworkCore.Sqlite"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore.SqlServer"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -65,8 +77,9 @@ updates:
     labels:
       - "dependencies"
       - "github-actions"
+    # "fix" for the same reason as the NuGet updates above.
     commit-message:
-      prefix: "chore(deps)"
+      prefix: "fix"
       include: "scope"
     groups:
       # Every ci-toolkit workflow/action is released together; bumping them one

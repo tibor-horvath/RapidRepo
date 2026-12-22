@@ -9,6 +9,10 @@ on:
       - beta
       - pre-release
       - "release-[0-9]+.x"
+  # Dependabot PRs are auto-merged with GITHUB_TOKEN, and such a push starts no workflow, so neither Build nor
+  # this one runs for it. This daily run, after Dependabot's 06:00 Europe/Budapest slot, opens or updates the release PR.
+  schedule:
+    - cron: "0 7 * * *"
 
 permissions:
   contents: write
@@ -23,10 +27,12 @@ jobs:
     # (`release-please--branches--<target>`) with GH_TOKEN, which starts Build.
     # A release run for that branch would target it and try to open a release
     # PR from `release-please--branches--release-please--branches--<target>`.
+    # A scheduled run has no workflow_run payload and always targets master.
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
+      github.event_name == 'schedule' ||
+      (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
-      !startsWith(github.event.workflow_run.head_branch, 'release-please--')
+      !startsWith(github.event.workflow_run.head_branch, 'release-please--'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -41,7 +47,10 @@ jobs:
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         with:
           token: ${{ secrets.GH_TOKEN }}
-          target-branch: ${{ github.event.workflow_run.head_branch }}
+          target-branch: ${{ github.event.workflow_run.head_branch || 'master' }}
+          # The daily run only opens or updates the release PR. Tagging and publishing happen on the push
+          # that merges it.
+          skip-github-release: ${{ github.event_name == 'schedule' }}
           config-file: >-
             ${{ github.event.workflow_run.head_branch == 'beta' && 'release-please-config.beta.json'
             || github.event.workflow_run.head_branch == 'pre-release' && 'release-please-config.rc.json'

@@ -17,7 +17,8 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.*" />
+    <!-- Exact on purpose: Dependabot bumps it, which opens a release PR for the new patches (see CONTRIBUTING.md). -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <!-- mtp-off: run through VSTest (xunit.runner.visualstudio + coverlet.collector + coverlet.runsettings), which
          CI uses; the default xunit.v3 package switches dotnet test to Microsoft.Testing.Platform. -->

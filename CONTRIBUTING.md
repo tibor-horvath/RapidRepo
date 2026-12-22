@@ -72,6 +72,12 @@ CI checks the rules above so the PR template doesn't have to:
 
 CodeRabbit reviews the parts a check can't decide, such as whether a behaviour change needs a conformance test or a docs update.
 
+## Dependency updates
+
+Dependabot updates are titled `fix(deps): …`, so each one gets a Release Please PR. Patch and minor updates merge automatically, and the daily Release run then opens or updates that PR. Nothing is released until a maintainer merges it.
+
+The packages under `src/` float within a major (`10.0.*`, `11.0.*`), so a release always packs the latest patches. Dependabot has nothing to bump there, so two references use exact versions to signal a new patch: `Microsoft.EntityFrameworkCore.Sqlite` in the sample and `Microsoft.Extensions.DependencyInjection` in the DI tests. Keep those two exact and the other EF Core and DI references floating: an exact version in the EF Core tests fails to restore (NU1605) as soon as a newer patch ships.
+
 ## Release branches
 
 `master` always carries the newest major version. When a stable `(N+1).0.0` release is published, the [Create maintenance release branch](.github/workflows/create-major-release-branch.yml) workflow creates `release-N.x` from the latest stable `N.y.z` tag. Release Please runs on `master` and on every `release-N.x` branch, each with its own `.release-please-manifest.json`, so a maintenance fix ships as an `N.y.z` release without the unreleased changes on `master`. A major gets its branch only after `master` has moved past it, so the two lines never propose the same version.
