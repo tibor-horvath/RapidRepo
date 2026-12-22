@@ -90,7 +90,7 @@ public static class RapidRepoServiceCollectionExtensions
 
         // Only when the call registered something, so an empty AddRapidRepo still registers nothing.
         if (services.Count > registeredBefore)
-            UnitOfWorkRegistrar.RegisterDependencies(services, options.Lifetime);
+            UnitOfWorkRegistrar.RegisterDependencies(services);
 
         return services;
     }

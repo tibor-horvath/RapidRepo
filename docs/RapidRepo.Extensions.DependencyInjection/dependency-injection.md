@@ -217,7 +217,7 @@ Call `UseUnitOfWork` once per unit of work interface type. Registering the same 
 
 ### Unit-of-work dependencies
 
-A call that registers anything also registers `UnitOfWorkDependencies<TUserKey>`, for every user key type, with `Lifetime`. A unit of work takes it as a constructor parameter and passes it to its base:
+A call that registers anything also registers `UnitOfWorkDependencies<TUserKey>`, for every user key type, as transient, so each unit of work gets one built from the provider that resolves it, whatever `Lifetime` any call used. A unit of work takes it as a constructor parameter and passes it to its base:
 
 ```csharp
 public partial class AppUnitOfWork(AppDbContext db, UnitOfWorkDependencies<Guid> dependencies)

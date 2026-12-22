@@ -13,14 +13,14 @@ namespace RapidRepo.Extensions.DependencyInjection.Tests;
 public class UnitOfWorkDependenciesRegistrationTests
 {
     [Fact]
-    public void IsRegistered_ForEveryUserKey_WithTheUnitOfWorkLifetime()
+    public void IsRegistered_ForEveryUserKey_AsTransient()
     {
         var services = new ServiceCollection();
 
         services.AddRapidRepo(o =>
         {
             o.UseUnitOfWork<ITestUnitOfWork, TestUnitOfWork>();
-            o.Lifetime = ServiceLifetime.Transient;
+            o.Lifetime = ServiceLifetime.Singleton;
         });
 
         services.Should().ContainSingle(d => d.ServiceType == typeof(UnitOfWorkDependencies<>))
@@ -104,6 +104,20 @@ public class UnitOfWorkDependenciesRegistrationTests
 
         dependencies.CurrentUserProvider.Should().BeNull();
         dependencies.CurrentUserOptions.Should().BeEquivalentTo(new CurrentUserOptions());
+    }
+
+    [Fact]
+    public void AnEarlierSingletonCall_DoesNotMakeAScopedUnitOfWorkUseTheRootProvider()
+    {
+        var services = new ServiceCollection();
+        services.AddRapidRepo(o => { o.RequireCurrentUser = true; o.Lifetime = ServiceLifetime.Singleton; });
+        services.AddRapidRepo(o => o.UseUnitOfWork<ITestUnitOfWork, TestUnitOfWork>());
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<UnitOfWorkDependencies<Guid>>().Services
+            .Should().BeSameAs(scope.ServiceProvider);
     }
 
     private sealed class FixedClock : TimeProvider;
