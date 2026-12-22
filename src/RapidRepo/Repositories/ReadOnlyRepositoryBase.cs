@@ -19,6 +19,11 @@ namespace RapidRepo.Repositories;
 /// <see cref="SpecificationEvaluator"/> applies the specification rules to an <see cref="IQueryable{T}"/>.
 /// </item>
 /// <item>
+/// <b>Numeric and grouped aggregates</b> (virtual): the specification forms of <c>Sum</c>, <c>Average</c>,
+/// <c>CountBy</c> and <c>SumBy</c>. They throw <see cref="NotSupportedException"/> until a provider overrides them,
+/// so providers written before they were added keep compiling.
+/// </item>
+/// <item>
 /// <b>Paged reads</b> (virtual). <c>GetAllPaged</c> counts with <c>Count</c> and reads the page with a windowed
 /// <c>GetAll</c>; <c>GetSlice</c> and the keyset read <c>GetSliceAfter</c> read one item more than the page with a
 /// windowed <c>GetAll</c>. Override them when the store pages more cheaply.
@@ -682,15 +687,8 @@ public abstract partial class ReadOnlyRepositoryBase<TEntity, TKey> : IReadOnlyR
     /// <returns>The specification the lambda returned.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="build"/> is null, or returns null.</exception>
     protected static TSpecification Build<TSpecification>(Func<SpecificationBuilder<TEntity>, TSpecification> build)
-        where TSpecification : Specification<TEntity>
-    {
-        ArgumentNullException.ThrowIfNull(build);
-
-        // A null result would otherwise read as "no specification", that is every entity.
-        return build(default) ?? throw new ArgumentNullException(
-            nameof(build),
-            "The specification builder returned null. Return spec.All() to read every entity.");
-    }
+        where TSpecification : Specification<TEntity> =>
+        AggregateArguments.Build<TEntity, TSpecification>(build);
 
     /// <summary>
     /// The criterion of an id read: the entity with identifier <paramref name="id"/>.

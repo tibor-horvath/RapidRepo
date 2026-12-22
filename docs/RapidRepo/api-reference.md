@@ -8,7 +8,7 @@ The contracts below are provider-neutral, includes and tracking among them. EF C
 
 Every read has an async variant (`GetByIdAsync`, `GetAllAsync`, …) that also takes a `CancellationToken`.
 
-`Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged` each come in these forms (`Max`, `Min`, `GetSlice` and `GetSliceAfter` take only a specification or a builder lambda):
+`Any`, `Count`, `GetFirst(OrDefault)`, `GetSingle(OrDefault)`, `GetAll` and `GetAllPaged` each come in these forms (`Max`, `Min`, `Sum`, `Average`, `CountBy`, `SumBy`, `GetSlice` and `GetSliceAfter` take only a specification or a builder lambda):
 
 | First argument | Example | Use it for |
 |---|---|---|
@@ -129,7 +129,7 @@ Product single = await unitOfWork.Products.GetSingleAsync(p => p.Sku == "ABC-123
 Product? singleOrNull = await unitOfWork.Products.GetSingleOrDefaultAsync(p => p.Sku == "ABC-123");
 ```
 
-### ExistsById / Any / Count / Max / Min
+### ExistsById / Any / Count / Max / Min / Sum / Average / CountBy / SumBy
 
 A specification's order is used only to place its window. `Count` returns a `long`.
 
@@ -139,9 +139,13 @@ bool any = await unitOfWork.Products.AnyAsync(p => p.Sku == "ABC-123");
 bool anyAtAll = await unitOfWork.Products.AnyAsync();
 long count = await unitOfWork.Products.CountAsync(p => p.IsActive);
 decimal? cheapest = await unitOfWork.Products.MinAsync(p => (decimal?)p.Price, spec => spec.Where(p => p.IsActive));
+decimal stock = await unitOfWork.Products.SumAsync(p => p.Price, spec => spec.Where(p => p.IsActive));
+double averageRank = await unitOfWork.Products.AverageAsync(p => p.Rank);
+IReadOnlyList<Group<int, long>> perCategory = await unitOfWork.Products.CountByAsync(p => p.CategoryId);
+IReadOnlyList<Group<int, decimal>> valuePerCategory = await unitOfWork.Products.SumByAsync(p => p.CategoryId, p => p.Price);
 ```
 
-`Max` and `Min` follow LINQ on an empty set: a non-nullable value throws `InvalidOperationException`, a nullable one returns `null`. `Count` throws `NotSupportedException` for a distinct specification.
+`Max`, `Min` and `Average` follow LINQ on an empty set: a non-nullable value throws `InvalidOperationException`, a nullable one returns `null`. `Sum` follows LINQ too: 0 for an empty set, `null` values skipped, and an overflowing `int` or `long` sum throws. `Sum`, `Average` and `SumBy` have one overload per numeric type (`int`, `long`, `float`, `double`, `decimal` and their nullable forms). `CountBy` and `SumBy` return one `Group<TKey, TValue>` per key, in no particular order. `Count`, `Sum`, `Average`, `CountBy` and `SumBy` throw `NotSupportedException` for a distinct specification. See [Querying — Counting and aggregates](querying.md#counting-and-aggregates).
 
 ---
 

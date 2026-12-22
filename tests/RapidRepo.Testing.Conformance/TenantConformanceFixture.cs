@@ -61,10 +61,13 @@ public abstract class TenantConformanceFixture<TStore> : ConformanceTests<TStore
         return WithoutTenant().Invoices().GetById(id, IncludeDeleted);
     }
 
-    /// <summary>Adds a payment of <paramref name="invoiceId"/> as <paramref name="tenantId"/> and returns its id.</summary>
-    protected int SeedPayment(Guid tenantId, int invoiceId)
+    /// <summary>
+    /// Adds a payment of <paramref name="amount"/> to <paramref name="invoiceId"/> as <paramref name="tenantId"/> and
+    /// returns its id.
+    /// </summary>
+    protected int SeedPayment(Guid tenantId, int invoiceId, decimal amount = 0)
     {
-        var payment = new Payment { InvoiceId = invoiceId };
+        var payment = new Payment { InvoiceId = invoiceId, Amount = amount };
 
         var session = As(tenantId);
         session.Payments().Add(payment);

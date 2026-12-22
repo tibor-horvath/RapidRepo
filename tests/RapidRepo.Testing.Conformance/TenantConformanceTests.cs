@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using RapidRepo.Dtos;
 using RapidRepo.Repositories;
 using RapidRepo.Tenancy;
 using RapidRepo.Tenancy.Host;
@@ -96,6 +97,40 @@ public abstract class TenantConformanceTests<TStore> : TenantConformanceFixture<
         var read = () => WithoutTenant().Invoices().GetAll();
 
         read.Should().Throw<TenantViolationException>();
+    }
+
+    [Fact]
+    public async Task Aggregates_SeeOnlyTheCurrentTenantsRows()
+    {
+        var mine = SeedInvoice(TenantA, "a1");
+        var alsoMine = SeedInvoice(TenantA, "a2");
+        var theirs = SeedInvoice(TenantB, "b1");
+        SeedPayment(TenantA, mine, 10m);
+        SeedPayment(TenantA, mine, 20m);
+        SeedPayment(TenantA, alsoMine, 6m);
+        SeedPayment(TenantB, theirs, 1000m);
+
+        var payments = As(TenantA).Payments();
+
+        // Amounts whose average is exact: databases round a decimal average to their own precision.
+        payments.Sum(p => p.Amount).Should().Be(36m);
+        (await payments.AverageAsync(p => p.Amount)).Should().Be(12m);
+        payments.CountBy(p => p.InvoiceId).Should().BeEquivalentTo(
+            [new Group<int, long>(mine, 2), new Group<int, long>(alsoMine, 1)]);
+        (await payments.SumByAsync(p => p.InvoiceId, p => p.Amount)).Should().BeEquivalentTo(
+            [new Group<int, decimal>(mine, 30m), new Group<int, decimal>(alsoMine, 6m)]);
+    }
+
+    [Fact]
+    public void Aggregates_WithoutATenant_Throw()
+    {
+        SeedInvoice(TenantA);
+
+        var sum = () => WithoutTenant().Invoices().Sum(i => i.Id);
+        var countBy = () => WithoutTenant().Invoices().CountBy(i => i.Title);
+
+        sum.Should().Throw<TenantViolationException>();
+        countBy.Should().Throw<TenantViolationException>();
     }
 
     [Fact]
